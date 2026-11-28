@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DINO ERA: Apex Food Chain — Free 3D Open-World Dinosaur Survival</title>
+<meta name="description" content="Play DINO ERA: APEX free in your browser! Start as a 15 kg baby dinosaur, hunt & kill rival dinos, grow to an 8,500 kg Apex Titan, and rule a 5-biome 3D prehistoric island.">
+<meta property="og:title" content="DINO ERA: APEX — Free 3D Dinosaur Survival Game">
+<meta property="og:description" content="Start at 15 kg and grow into an 8,500 kg Apex Titan! Hunt, survive, build nests & fight the Alpha Scarred T-Rex free on mobile or PC.">
+<meta name="theme-color" content="#0e1a14">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --panel-bg: rgba(13, 21, 17, 0.82);
+    --panel-border: rgba(255, 255, 255, 0.16);
+    --amber: #f59e0b;
+    --amber-glow: #fde047;
+    --emerald: #34d399;
+    --crimson: #ef4444;
+    --sky: #38bdf8;
+    --text-main: #f8faf8;
+    --text-muted: #a9bfb0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #163342; color: var(--text-main);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #gameCanvas:active { cursor: grabbing; }
+
+  .hidden { display: none !important; }
+  .overlay {
+    position: fixed; inset: 0;
+    display: flex; align-items: flex-start; justify-content: center;
+    background: radial-gradient(circle at 50% 25%, rgba(16, 38, 34, 0.58), rgba(6, 13, 15, 0.88));
+    z-index: 40; padding: 14px; overflow-y: auto;
+  }
+  .card {
+    margin: auto; width: 100%; max-width: 500px;
+    background: rgba(13, 22, 18, 0.95);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 20px; padding: 20px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.72);
+    backdrop-filter: blur(12px);
+  }
+  .title-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--amber-glow); background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .game-title {
+    font-size: clamp(24px, 5vw, 31px); font-weight: 900; line-height: 1.1;
+    background: linear-gradient(135deg, #fef08a 0%, #fbbf24 45%, #6ee7b7 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .subtitle { font-size: 13px; color: var(--text-muted); line-height: 1.45; margin-bottom: 14px; }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    background: rgba(0,0,0,0.34); padding: 4px; border-radius: 12px; margin-bottom: 12px;
+  }
+  .tabs-5 { grid-template-columns: repeat(5, 1fr); }
+  .tab-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    padding: 8px 4px; border-radius: 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab-btn.active { background: linear-gradient(135deg, #2b6b4f, #1d4a37); color: #fff; }
+
+  .form-group { margin-bottom: 11px; }
+  .form-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: #d4e4d8; margin-bottom: 5px; }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%; background: rgba(8, 15, 13, 0.85);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+    padding: 10px 12px; color: #fff; font-size: 14px; outline: none; user-select: text; font-family: inherit;
+  }
+  input:focus, textarea:focus { border-color: var(--amber-glow); }
+  .id-box {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(245, 158, 11, 0.12); border: 1px dashed rgba(253, 224, 71, 0.55);
+    border-radius: 10px; padding: 9px 12px;
+    font-family: 'Courier New', monospace; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; color: var(--amber-glow);
+  }
+  .small-btn {
+    border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1);
+    color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .small-btn:hover { background: rgba(255,255,255,0.2); }
+
+  .primary-btn {
+    width: 100%; border: none; border-radius: 12px; padding: 12px 16px;
+    font-size: 15px; font-weight: 800; color: #0c1712;
+    background: linear-gradient(135deg, #fde047 0%, #f59e0b 65%, #ea580c 100%);
+    cursor: pointer; box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35); margin-top: 4px;
+  }
+  .primary-btn:active { transform: scale(0.98); }
+  .secondary-btn {
+    width: 100%; border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 11px; padding: 10px 14px; font-size: 13px; font-weight: 700;
+    color: #e8f4ec; background: rgba(255,255,255,0.08); cursor: pointer;
+  }
+  .secondary-btn:hover { background: rgba(255,255,255,0.16); }
+
+  .dino-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 11px; }
+  .species-card {
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+    border-radius: 12px; padding: 8px 6px; text-align: center; cursor: pointer;
+  }
+  .species-card.selected { border-color: var(--amber-glow); background: rgba(245, 158, 11, 0.16); }
+  .species-swatch { width: 26px; height: 26px; border-radius: 50%; margin: 0 auto 5px; border: 2px solid rgba(255,255,255,0.6); }
+  .species-name { font-size: 11px; font-weight: 800; color: #fff; }
+  .species-trait { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+  .msg-box { font-size: 12px; padding: 8px 10px; border-radius: 9px; margin-bottom: 10px; display: none; line-height: 1.4; }
+  .msg-box.show { display: block; }
+  .msg-box.error { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(248, 113, 113, 0.55); color: #fecaca; }
+  .msg-box.success { background: rgba(52, 211, 153, 0.18); border: 1px solid rgba(52, 211, 153, 0.5); color: #a7f3d0; }
+
+  .saved-profiles-list { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .profile-chip {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14); cursor: pointer; font-size: 12px;
+  }
+  .profile-chip:hover, .profile-chip.active { border-color: var(--amber-glow); background: rgba(245, 158, 11, 0.14); }
+
+  /* =========================================================================
+     ULTRA-CLEAN CINEMATIC HUD (90% Open World, Zero Clutter!)
+     ========================================================================= */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: none; }
+  #hud.active { display: block; }
+
+  /* Top-Right: ONLY 2 Clean Controls (Menu + Mute) & subtle biome pill */
+  .hud-top-right {
+    position: absolute; top: 12px; right: 12px;
+    display: flex; align-items: center; gap: 7px; pointer-events: auto;
+  }
+  .env-pill {
+    background: rgba(12, 20, 17, 0.65); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; color: #e2f2e7;
+    backdrop-filter: blur(6px);
+  }
+  .menu-btn {
+    border: 1px solid rgba(253, 224, 71, 0.5); background: rgba(14, 24, 19, 0.84);
+    color: #fff; border-radius: 999px; padding: 7px 14px;
+    font-size: 12px; font-weight: 800; cursor: pointer; backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+  }
+  .menu-btn:hover { background: rgba(245, 158, 11, 0.25); }
+  .icon-round {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(14, 24, 19, 0.78);
+    color: #fff; font-size: 13px; cursor: pointer; display: grid; place-items: center;
+  }
+
+  /* Dynamic Target Combat Bar (ONLY visible when fighting/targeting a dino!) */
+  #targetBar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(310px, 68vw); background: rgba(18, 12, 12, 0.86);
+    border: 1px solid rgba(248, 113, 113, 0.55); border-radius: 12px; padding: 7px 12px;
+    backdrop-filter: blur(6px); display: none;
+  }
+  #targetBar.show { display: block; }
+  .tbar-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #fecaca; margin-bottom: 4px; }
+  .tbar-track { width: 100%; height: 8px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; }
+  .tbar-fill { height: 100%; background: linear-gradient(90deg, #dc2626, #f97316, #fde047); transition: width 0.12s; }
+
+  /* Brief Contextual Tip Toast (Appears only when needed, then fades!) */
+  #tipArea {
+    position: absolute; top: 68px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none; z-index: 30; max-width: 86vw;
+  }
+  .tip-pill {
+    background: rgba(12, 22, 18, 0.88); border: 1px solid rgba(253, 224, 71, 0.45);
+    color: #fef9c3; padding: 7px 16px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; text-align: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    animation: tipIn 0.25s ease-out;
+  }
+  @keyframes tipIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Floating 3D Damage Numbers Layer */
+  #fxLayer { position: fixed; inset: 0; pointer-events: none; z-index: 22; overflow: hidden; }
+  .dmg-num {
+    position: absolute; font-weight: 900; font-size: 18px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.85); pointer-events: none;
+    animation: floatDmg 0.85s ease-out forwards;
+  }
+  @keyframes floatDmg {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -44px) scale(0.85); }
+  }
+
+  /* Compact Bottom-Left Vital Strip */
+  .vitals-dock {
+    position: absolute; bottom: 14px; left: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none;
+  }
+  .vitals-card {
+    width: 196px; background: rgba(12, 20, 17, 0.72);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 13px;
+    padding: 8px 10px; backdrop-filter: blur(6px);
+  }
+  .weight-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
+  .stage-tag { color: #0a1710; background: linear-gradient(135deg, #bef264, #34d399); padding: 1px 7px; border-radius: 999px; font-size: 10px; text-transform: uppercase; }
+  .weight-val { color: var(--amber-glow); }
+
+  .mini-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+  .mbar { display: flex; align-items: center; gap: 4px; font-size: 10px; }
+  .mtrack { flex: 1; height: 6px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; }
+  .mfill { height: 100%; border-radius: 999px; transition: width 0.15s; }
+  .f-hp { background: #ef4444; }
+  .f-food { background: #f59e0b; }
+  .f-water { background: #38bdf8; }
+  .f-stam { background: #34d399; }
+  .grow-track { margin-top: 6px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+  .grow-fill { height: 100%; background: linear-gradient(90deg, #a855f7, #fde047); transition: width 0.2s; }
+
+  #joystickZone {
+    width: 110px; height: 110px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.26);
+    position: relative; pointer-events: auto; touch-action: none; backdrop-filter: blur(4px);
+    display: none;
+  }
+  @media (pointer: coarse), (max-width: 860px) { #joystickZone { display: block; } }
+  #joystickKnob {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fef08a, #34d399);
+    border: 2px solid rgba(255,255,255,0.8);
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  }
+
+  /* Clean 4-Button Action Cluster (Bottom-Right) */
+  .action-pad {
+    position: absolute; bottom: 14px; right: 14px;
+    display: grid; grid-template-columns: repeat(2, 60px); gap: 8px; pointer-events: auto;
+  }
+  .act-btn {
+    width: 60px; height: 60px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.28); background: rgba(14, 24, 19, 0.78);
+    color: #fff; font-size: 10px; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; cursor: pointer; backdrop-filter: blur(6px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  }
+  .act-btn.primary-act { border-color: rgba(248, 113, 113, 0.75); background: rgba(127, 29, 29, 0.75); }
+  .act-btn:active, .act-btn.pressed { transform: scale(0.92); border-color: var(--amber-glow); }
+  .act-btn.safe-active { border-color: #6ee7b7; background: rgba(16, 185, 129, 0.4); }
+  .act-btn .k { font-size: 8px; color: var(--amber-glow); }
+
+  .status-chip {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 24, 20, 0.76); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 999px; padding: 5px 14px; font-size: 11px; font-weight: 700; color: #dcfce7;
+    display: none; backdrop-filter: blur(6px);
+  }
+  .status-chip.show { display: block; }
+
+  #photoModeExit {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 50; background: rgba(12, 22, 18, 0.9); border: 1.5px solid var(--amber-glow);
+    color: #fff; padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+
+  /* Categorized Menu Content */
+  .modal-grid { display: grid; grid-template-columns: 1fr; gap: 8px; max-height: 48vh; overflow-y: auto; margin: 8px 0; }
+  .perk-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  }
+  .perk-info h4 { font-size: 13px; color: #fff; margin-bottom: 2px; }
+  .perk-info p { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+  .perk-buy {
+    border: none; border-radius: 9px; padding: 7px 11px;
+    background: linear-gradient(135deg, #fde047, #f59e0b); color: #111; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .perk-buy:disabled { opacity: 0.4; cursor: not-allowed; }
+  .perk-buy.equipped { background: #10b981; color: #052e16; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .codex-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); }
+
+  #worldMapCanvas {
+    width: 100%; aspect-ratio: 1 / 1; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.2); background: #0e4f66; display: block; margin: 6px 0;
+  }
+  .fast-travel-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: center; }
+
+  #hurtOverlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 15;
+    background: radial-gradient(circle, transparent 48%, rgba(220, 38, 38, 0.58) 100%);
+    opacity: 0; transition: opacity 0.1s;
+  }
+  #lightningFlash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 14;
+    background: rgba(224, 242, 254, 0.72); opacity: 0; transition: opacity 0.08s;
+  }
+  #portraitGuard {
+    position: fixed; inset: 0; z-index: 999;
+    background: radial-gradient(circle at 50% 40%, #152b22, #09120e);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 28px; gap: 12px;
+  }
+  #portraitGuard .rot-icon { font-size: 56px; animation: rotPhone 1.6s ease-in-out infinite; }
+  @keyframes rotPhone { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) {
+    #portraitGuard { display: flex !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="portraitGuard">
+  <div class="rot-icon">📱</div>
+  <h2 style="font-size:22px;font-weight:900;color:#fde047;">Landscape Mode Required</h2>
+  <p style="font-size:13px;color:#b8cbbd;max-width:290px;line-height:1.5;">Apna phone <strong>Landscape (tedha)</strong> ghumao—ye game sirf Landscape mode me smoothly chalne ke liye bana hai!</p>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+<div id="fxLayer"></div>
+<div id="lightningFlash"></div>
+<div id="hurtOverlay"></div>
+
+<button id="photoModeExit" class="hidden" type="button">📸 Drag to Orbit 3D Camera • Click to Exit Photo Mode (P)</button>
+
+<!-- START / AUTH OVERLAY -->
+<div id="authOverlay" class="overlay">
+  <div class="card">
+    <div class="title-badge">🦖 REAL FOOD CHAIN • HUNT, KILL &amp; GROW TO APEX</div>
+    <h1 class="game-title">DINO ERA: APEX</h1>
+    <p class="subtitle">15 kg Hatchling se shuru karo. Chhote dinos ka shikaar karo, fresh meat khao, bade bano—aur jab 4,000+ kg ke ho jao to T-Rex aur Spinosaurus tak ko maar girao!</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabNewBtn" type="button">🥚 New Dino</button>
+      <button class="tab-btn" id="tabLoginBtn" type="button">🔐 Load My ID</button>
+      <button class="tab-btn" id="tabImportBtn" type="button">📦 Import Save</button>
+    </div>
+
+    <div id="authMsg" class="msg-box"></div>
+
+    <div id="panelNew">
+      <div class="form-group">
+        <div class="form-label">
+          <span>Your Unique Player ID</span>
+          <button class="small-btn" id="regenIdBtn" type="button">↻ New ID</button>
+        </div>
+        <div class="id-box">
+          <span id="generatedIdText">DINO-0000-0000</span>
+          <button class="small-btn" id="copyNewIdBtn" type="button">Copy</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="form-label"><span>Dino Nickname</span></div>
+        <input type="text" id="newDinoName" maxlength="16" placeholder="e.g. Rexy, Chotu..." value="Rexy">
+      </div>
+      <div class="form-group">
+        <div class="form-label"><span>Choose Your Species</span></div>
+        <div class="dino-picker" id="speciesPicker">
+          <div class="species-card selected" data-species="raptor">
+            <div class="species-swatch" style="background:linear-gradient(135deg,#84cc16,#16a34a)"></div>
+            <div class="species-name">Swift Raptor</div>
+            <div class="species-trait">+15% Speed</div>
+          </div>
+          <div class="species-card" data-species="titan">
+            <div class="species-swatch" style="background:linear-gradient(135deg,#fb923c,#c2410c)"></div>
+            <div class="species-name">Apex Rex</div>
+            <div class="species-trait">+25% Bite DMG</div>
+          </div>
+          <div class="species-card" data-species="shadow">
+            <div class="species-swatch" style="background:linear-gradient(135deg,#38bdf8,#1d4ed8)"></div>
+            <div class="species-name">Mist Stalker</div>
+            <div class="species-trait">+25% Stealth</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="form-label">
+          <span>Secret PIN Lock (4–8 digits)</span>
+          <span style="color:var(--emerald);font-size:10px;">SHA-256 Protected</span>
+        </div>
+        <input type="password" id="newPinInput" maxlength="12" placeholder="Apna secret PIN banao (e.g. 4829)">
+      </div>
+      <button class="primary-btn" id="createStartBtn" type="button">🥚 Hatch &amp; Enter the Wild</button>
+    </div>
+
+    <div id="panelLogin" class="hidden">
+      <div class="form-group" id="savedProfilesWrap">
+        <div class="form-label"><span>Saved IDs on This Device</span></div>
+        <div class="saved-profiles-list" id="savedProfilesList"></div>
+      </div>
+      <div class="form-group">
+        <div class="form-label"><span>Player ID</span></div>
+        <input type="text" id="loginIdInput" placeholder="DINO-XXXX-XXXX" style="text-transform:uppercase;font-family:monospace;">
+      </div>
+      <div class="form-group">
+        <div class="form-label"><span>Secret PIN</span></div>
+        <input type="password" id="loginPinInput" maxlength="12" placeholder="Enter your secret PIN">
+      </div>
+      <button class="primary-btn" id="loginStartBtn" type="button">🔓 Unlock &amp; Play</button>
+    </div>
+
+    <div id="panelImport" class="hidden">
+      <div class="form-group">
+        <div class="form-label"><span>Paste Exported Locked Save Code</span></div>
+        <textarea id="importCodeInput" rows="3" placeholder="DINOERA1:..."></textarea>
+      </div>
+      <div class="form-group">
+        <div class="form-label"><span>Original Secret PIN</span></div>
+        <input type="password" id="importPinInput" maxlength="12" placeholder="PIN required to unlock">
+      </div>
+      <button class="primary-btn" id="importStartBtn" type="button">📦 Verify PIN &amp; Restore Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLEAN MINIMAL HUD (Zero Clutter!) -->
+<div id="hud">
+  <!-- Top-Right: ONLY Biome Tag + Unified Menu + Mute -->
+  <div class="hud-top-right">
+    <div class="env-pill" id="hudEnv">🌿 Valley • ☀️</div>
+    <button class="menu-btn" id="btnQuickNest" type="button" style="border-color:rgba(52,211,153,0.55);">🪺 Nest</button>
+    <button class="menu-btn" id="btnMenu" type="button">☰ Menu</button>
+    <button class="icon-round" id="btnMute" type="button" title="Sound">🔊</button>
+  </div>
+
+  <!-- Target Combat HP Bar (Only shows while fighting a dinosaur!) -->
+  <div id="targetBar">
+    <div class="tbar-head"><span id="targetName">Velociraptor (140 kg)</span><span id="targetHpTxt">110 / 110</span></div>
+    <div class="tbar-track"><div class="tbar-fill" id="targetHpFill" style="width:100%"></div></div>
+  </div>
+
+  <!-- Brief Contextual Tips Only -->
+  <div id="tipArea"></div>
+
+  <!-- Compact Bottom-Left Vitals + Mobile Joystick -->
+  <div class="vitals-dock">
+    <div id="joystickZone"><div id="joystickKnob"></div></div>
+    <div class="vitals-card">
+      <div class="weight-row">
+        <span class="stage-tag" id="hudStage">Hatchling</span>
+        <span class="weight-val" id="hudWeight">15 kg</span>
+      </div>
+      <div class="mini-bars">
+        <div class="mbar"><span>❤️</span><div class="mtrack"><div class="mfill f-hp" id="barHp" style="width:100%"></div></div></div>
+        <div class="mbar"><span>🍖</span><div class="mtrack"><div class="mfill f-food" id="barHunger" style="width:100%"></div></div></div>
+        <div class="mbar"><span>💧</span><div class="mtrack"><div class="mfill f-water" id="barThirst" style="width:100%"></div></div></div>
+        <div class="mbar"><span>⚡</span><div class="mtrack"><div class="mfill f-stam" id="barStamina" style="width:100%"></div></div></div>
+      </div>
+      <div class="grow-track"><div class="grow-fill" id="barGrowth" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="status-chip" id="statusChip">🌿 Hidden</div>
+  <button id="contextActionBtn" class="menu-btn hidden" type="button" style="position:absolute;bottom:148px;right:14px;pointer-events:auto;border-color:#38bdf8;background:rgba(12,35,48,0.92);">💧 Drink Water (E)</button>
+
+  <!-- Clean 4-Button Combat & Survival Pad (Bottom-Right) -->
+  <div class="action-pad">
+    <button class="act-btn primary-act" id="btnBite" type="button"><span>🦷</span><span>Bite</span><span class="k">SPACE</span></button>
+    <button class="act-btn" id="btnHeavy" type="button"><span>💥</span><span id="heavyLabel">Tail Slam</span><span class="k">F</span></button>
+    <button class="act-btn" id="btnSprint" type="button"><span>🏃</span><span>Sprint</span><span class="k">SHIFT</span></button>
+    <button class="act-btn" id="btnHide" type="button"><span>🌿</span><span id="hideLabel">Hide</span><span class="k">H</span></button>
+  </div>
+</div>
+
+<!-- ONE UNIFIED CATEGORIZED MENU (Map | Evolve | Pack & Nest | Codex | Save & ID) -->
+<div id="menuOverlay" class="overlay hidden">
+  <div class="card">
+    <div class="hud-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div>
+        <div class="title-badge" id="menuAmberBadge">🟠 0 Amber • 0 Kills</div>
+        <h2 style="font-size:20px;font-weight:900;">Dino Hub Menu</h2>
+      </div>
+      <button class="small-btn" id="closeMenuBtn" type="button">✕ Resume (Esc)</button>
+    </div>
+
+    <div class="tabs tabs-5">
+      <button class="tab-btn active" id="mTabMap" type="button">🗺️ Map</button>
+      <button class="tab-btn" id="mTabEvolve" type="button">🧬 Evolve</button>
+      <button class="tab-btn" id="mTabPack" type="button">🐾 Pack</button>
+      <button class="tab-btn" id="mTabCodex" type="button">🏆 Codex</button>
+      <button class="tab-btn" id="mTabSave" type="button">💾 Save</button>
+    </div>
+
+    <!-- CATEGORY 1: OPEN-WORLD MAP & FAST TRAVEL -->
+    <div id="mPanelMap">
+      <canvas id="worldMapCanvas" width="460" height="460"></canvas>
+      <div class="fast-travel-row" id="fastTravelBtns"></div>
+    </div>
+
+    <!-- CATEGORY 2: EVOLVE PERKS & SKINS -->
+    <div id="mPanelEvolve" class="hidden">
+      <button class="primary-btn" id="adAmberBtn" type="button" style="margin-bottom:10px;background:linear-gradient(135deg,#34d399,#059669);color:#042014;">🎬 Watch Short Ad for +3 Free Golden Amber</button>
+      <div class="modal-grid" id="evolveList"></div>
+    </div>
+
+    <!-- CATEGORY 3: PACK, HOME NEST & PHOTO MODE -->
+    <div id="mPanelPack" class="hidden">
+      <div class="stat-grid">
+        <div class="codex-row"><span>🐾 Pack Buddies</span><strong id="menuPackCount">0 / 3</strong></div>
+        <div class="codex-row"><span>🪺 Home Nest</span><strong id="menuNestState">Not Built</strong></div>
+      </div>
+      <button class="primary-btn" id="menuBuildNestBtn" type="button" style="margin-bottom:8px;">🪺 Build Home Nest Here (or Hatch Baby for 2 🟠)</button>
+      <button class="secondary-btn" id="menuPhotoBtn" type="button" style="margin-bottom:8px;">📸 Enter Clean Photo Mode (P)</button>
+      <p style="font-size:11.5px;color:var(--text-muted);line-height:1.45;margin-top:6px;">
+        <strong>Controls Guide:</strong><br>
+        • <strong>WASD / Joystick</strong>: Move • <strong>Drag Screen</strong>: 3D Camera<br>
+        • <strong>SPACE / Bite</strong>: Lunge &amp; Bite ANY Dinosaur (Kill for Meat!)<br>
+        • <strong>F / Tail Slam</strong>: Heavy AoE Knockback &amp; Stun<br>
+        • <strong>Q</strong>: Primal Roar (Scares smaller dinos) • <strong>E</strong>: Eat Carcass / Drink / Recruit Pink-Ring Dino<br>
+        • <strong>H</strong>: Crouch Hide in Ferns / Dive Underwater in Lakes
+      </p>
+    </div>
+
+    <!-- CATEGORY 4: CODEX & ACHIEVEMENTS -->
+    <div id="mPanelCodex" class="hidden">
+      <button class="secondary-btn" id="menuShareBtn" type="button" style="margin-bottom:10px;border-color:rgba(253,224,71,0.5);color:#fef08a;">📲 Share My Score &amp; Challenge Friends</button>
+      <div class="stat-grid">
+        <div class="codex-row"><span>Kills</span><strong id="statKills">0</strong></div>
+        <div class="codex-row"><span>Weight</span><strong id="statWeight">15 kg</strong></div>
+        <div class="codex-row"><span>Shrines</span><strong id="statShrines">0 / 5</strong></div>
+        <div class="codex-row"><span>Days</span><strong id="statDays">1</strong></div>
+      </div>
+      <div class="modal-grid" id="codexAchList"></div>
+    </div>
+
+    <!-- CATEGORY 5: SAVE VAULT & PIN-LOCKED ID -->
+    <div id="mPanelSave" class="hidden">
+      <div class="form-group">
+        <div class="form-label"><span>Your Unique PIN-Locked ID</span></div>
+        <div class="id-box">
+          <span id="vaultIdText">DINO-XXXX-XXXX</span>
+          <button class="small-btn" id="copyVaultIdBtn" type="button">Copy ID</button>
+        </div>
+      </div>
+      <div id="vaultMsg" class="msg-box"></div>
+      <button class="primary-btn" id="manualSaveBtn" type="button" style="margin-bottom:8px;">💾 Save Progress Now</button>
+      <button class="secondary-btn" id="exportCodeBtn" type="button" style="margin-bottom:8px;">📦 Copy Encrypted Backup Code</button>
+      <button class="secondary-btn" id="logoutBtn" type="button" style="border-color:rgba(248,113,113,0.45);color:#fecaca;">🚪 Lock &amp; Switch User ID</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER OVERLAY -->
+<div id="deathOverlay" class="overlay hidden">
+  <div class="card" style="text-align:center;">
+    <div class="title-badge" style="color:#fca5a5;border-color:rgba(248,113,113,0.45);background:rgba(239,68,68,0.16);">💀 Slain in the Wild</div>
+    <h2 style="font-size:25px;font-weight:900;color:#fca5a5;margin-bottom:6px;" id="deathCause">Killed by T-Rex!</h2>
+    <p class="subtitle">Grow heavier by hunting smaller dinos &amp; scavenging fresh carcasses—once you outweigh a predator, you can tear them down!</p>
+    <div class="stat-grid" style="text-align:left;margin-bottom:14px;">
+      <div class="codex-row"><span>Peak Weight</span><strong id="deathWeight">15 kg</strong></div>
+      <div class="codex-row"><span>Total Kills</span><strong id="deathKills">0</strong></div>
+    </div>
+    <button class="primary-btn" id="adReviveBtn" type="button" style="margin-bottom:8px;background:linear-gradient(135deg,#34d399,#059669);color:#042014;">🎬 Watch Short Ad: Revive at 100% Weight &amp; Full HP</button>
+    <button class="secondary-btn" id="respawnBtn" type="button" style="margin-bottom:8px;">🥚 Free Respawn (Keep 80% Weight)</button>
+    <button class="secondary-btn" id="deathShareBtn" type="button" style="border-color:rgba(253,224,71,0.5);color:#fef08a;">📲 Challenge Friends on WhatsApp / Share Score</button>
+  </div>
+</div>
+
+<!-- PLUG-AND-PLAY REWARDED AD MODAL (Ready for CrazyGames / Poki / Adsterra SDK) -->
+<div id="adOverlay" class="overlay hidden" style="z-index:60;">
+  <div class="card" style="text-align:center;max-width:400px;">
+    <div class="title-badge">🎬 REWARDED SPONSOR SLOT</div>
+    <h2 style="font-size:20px;font-weight:900;margin-bottom:6px;" id="adTitle">Unlocking Your Reward...</h2>
+    <p class="subtitle" id="adSubtitle">Portal / Ad-Network rewarded video plays here automatically once live on CrazyGames, GameDistribution, or Adsterra.</p>
+    <div style="font-size:32px;font-weight:900;color:#fde047;margin:14px 0;" id="adCountdown">3</div>
+    <button class="primary-btn hidden" id="adClaimBtn" type="button">✨ Claim Reward &amp; Continue</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     0. PLUG-AND-PLAY MONETIZATION CONFIG (Zero Investment — 1-Line Setup!)
+     ========================================================================= */
+  const MONETIZATION_CONFIG = {
+    // Option A: If uploading to CrazyGames or Poki, their global SDK is auto-detected!
+    // Option B: If hosting on GitHub Pages, paste your Adsterra / Monetag Direct Link below:
+    directAdUrl: '',
+    gamePublicUrl: '' // Optional: e.g. 'https://yourname.github.io/dino-era/'
+  };
+
+  /* =========================================================================
+     1. SHA-256 + PIN-LOCKED SAVE VAULT
+     ========================================================================= */
+  function sha256Fallback(ascii) {
+    function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+    const mp = Math.pow, mw = mp(2, 32); let res = '';
+    const words = [], bl = ascii.length * 8;
+    let hash = sha256Fallback.h = sha256Fallback.h || [];
+    const k = sha256Fallback.k = sha256Fallback.k || [];
+    let pc = k.length; const ic = {};
+    for (let c = 2; pc < 64; c++) if (!ic[c]) { for (let i = 0; i < 313; i += c) ic[i] = c; hash[pc] = (mp(c, 0.5) * mw) | 0; k[pc++] = (mp(c, 1 / 3) * mw) | 0; }
+    ascii += '\x80'; while ((ascii.length % 64) - 56) ascii += '\x00';
+    for (let i = 0; i < ascii.length; i++) words[i >> 2] |= ascii.charCodeAt(i) << (((3 - i) % 4) * 8);
+    words[words.length] = (bl / mw) | 0; words[words.length] = bl;
+    const h = hash.slice(0, 8);
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, j += 16), oh = h.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+        const t1 = h[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+        const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+        h.unshift((t1 + t2) | 0); h[4] = (h[4] + t1) | 0; h.pop();
+      }
+      for (let i = 0; i < 8; i++) h[i] = (h[i] + oh[i]) | 0;
+    }
+    for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) { const b = (h[i] >> (j * 8)) & 255; res += ((b < 16) ? '0' : '') + b.toString(16); }
+    return res;
+  }
+  async function hashPin(id, pin, salt) {
+    const raw = `DINOERA::${id.toUpperCase()}::${salt}::${pin}`;
+    try { if (window.crypto && window.crypto.subtle) { const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)); return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); } } catch (_) {}
+    return sha256Fallback(raw);
+  }
+  function randomToken(len) {
+    const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint8Array(len);
+    try { window.crypto.getRandomValues(a); } catch (_) { for (let i = 0; i < len; i++) a[i] = Math.floor(Math.random() * 256); }
+    let o = ''; for (let i = 0; i < len; i++) o += ch[a[i] % ch.length]; return o;
+  }
+  function generateUniqueId() { return `DINO-${randomToken(4)}-${randomToken(4)}`; }
+  function xorCipher(t, kHex) { let o = ''; for (let i = 0; i < t.length; i++) o += String.fromCharCode(t.charCodeAt(i) ^ (parseInt(kHex.substr((i * 2) % kHex.length, 2), 16) || 73)); return o; }
+
+  const STORAGE_KEY = 'dino_era_vault_v1';
+  let memoryVault = {};
+  function readVault() { try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : { ...memoryVault }; } catch (_) { return { ...memoryVault }; } }
+  function writeVault(v) { memoryVault = v; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); } catch (_) {} }
+  function copyTextSafe(t) { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(() => fallbackCopy(t)); else fallbackCopy(t); }
+  function fallbackCopy(t) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} document.body.removeChild(ta); }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+  /* =========================================================================
+     2. VISCERAL PROCEDURAL WEB AUDIO
+     ========================================================================= */
+  const AudioEngine = {
+    ctx: null, muted: false,
+    init() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { try { this.ctx = new AC(); } catch (_) {} }
+    },
+    tone(f1, f2, dur, type = 'sine', g = 0.14) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+      gn.gain.setValueAtTime(g, now); gn.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(gn); gn.connect(this.ctx.destination); o.start(now); o.stop(now + dur);
+    },
+    bite() { this.tone(240, 72, 0.12, 'sawtooth', 0.22); this.tone(520, 180, 0.07, 'square', 0.12); },
+    heavy() { this.tone(130, 38, 0.28, 'sawtooth', 0.26); this.tone(90, 28, 0.24, 'triangle', 0.22); },
+    kill() { this.tone(160, 48, 0.3, 'sawtooth', 0.24); setTimeout(() => this.tone(523, 784, 0.2, 'triangle', 0.14), 110); },
+    eat() { this.tone(360, 190, 0.1, 'triangle', 0.14); setTimeout(() => this.tone(480, 290, 0.08, 'triangle', 0.11), 65); },
+    drink() { this.tone(540, 840, 0.18, 'sine', 0.12); },
+    grow() { this.tone(280, 560, 0.25, 'triangle', 0.16); setTimeout(() => this.tone(560, 880, 0.35, 'sine', 0.16), 160); },
+    roar(deep = false) { this.tone(deep ? 110 : 200, deep ? 35 : 70, 0.55, 'sawtooth', deep ? 0.22 : 0.15); },
+    hurt() { this.tone(175, 52, 0.22, 'sawtooth', 0.22); },
+    thunder() { this.tone(95, 28, 0.85, 'sawtooth', 0.2); },
+    shrine() { this.tone(440, 880, 0.24, 'sine', 0.16); setTimeout(() => this.tone(660, 1320, 0.34, 'sine', 0.15), 130); }
+  };
+
+  /* =========================================================================
+     3. TRUE FOOD-CHAIN HIERARCHY (Weight-Based Growth & Real Combat!)
+     ========================================================================= */
+  const ISLAND_RADIUS = 1020;
+
+  // Player Weight grows smoothly from 15 kg (0%) to 8,500 kg (100%)!
+  function getPlayerWeight() {
+    const g = Math.max(0, Math.min(100, player.growth));
+    return Math.round(15 + Math.pow(g / 100, 2.35) * 8485);
+  }
+  function getPlayerBiteDmg() {
+    const sp = SPECIES_CONFIG[player.species] || SPECIES_CONFIG.raptor;
+    const base = 18 + Math.pow(player.growth / 100, 1.45) * 185;
+    return Math.round(base * sp.dmgMult * (1 + (player.perks.jaws || 0) * 0.16));
+  }
+  function getPlayerScale() { return 0.58 + (Math.min(100, player.growth) / 100) * 2.05; }
+
+  const STAGES = [
+    { name: 'Hatchling',  min: 0,  maxHp: 90,  speed: 28, canCave: true  },
+    { name: 'Juvenile',   min: 15, maxHp: 165, speed: 31, canCave: true  },
+    { name: 'Sub-Adult',  min: 35, maxHp: 310, speed: 34, canCave: false },
+    { name: 'Adult',      min: 65, maxHp: 560, speed: 36, canCave: false },
+    { name: 'Apex Titan', min: 90, maxHp: 920, speed: 38, canCave: false }
+  ];
+
+  const SPECIES_CONFIG = {
+    raptor: { name: 'Swift Raptor', body: 0x5ab84b, belly: 0xedf7c8, stripe: 0x266328, crest: 0xfacc15, speedMult: 1.15, hpMult: 1.0,  dmgMult: 1.0,  stealthMult: 1.0 },
+    titan:  { name: 'Apex Rex',     body: 0xe67e35, belly: 0xfde6c4, stripe: 0x8a3a14, crest: 0xfde047, speedMult: 0.98, hpMult: 1.18, dmgMult: 1.25, stealthMult: 0.95 },
+    shadow: { name: 'Mist Stalker', body: 0x2da8d8, belly: 0xdff5ff, stripe: 0x165278, crest: 0x67e8f9, speedMult: 1.06, hpMult: 1.0,  dmgMult: 1.05, stealthMult: 1.3 }
+  };
+
+  // Every Dinosaur in the Living Food Chain (ALL Fightable & Killable!)
+  const DINO_SPECIES = [
+    { kind: 'compy',   name: 'Compy',           role: 'prey',      weight: 10,   hp: 30,   dmg: 5,   speed: 18, runSpeed: 24, scale: 0.48, r: 2.2, count: 5, meat: 1, growth: 2.0, body: 0x84cc16, belly: 0xf7fee7, stripe: 0x3f6212 },
+    { kind: 'galli',   name: 'Gallimimus',      role: 'prey',      weight: 95,   hp: 75,   dmg: 10,  speed: 17, runSpeed: 29, scale: 0.88, r: 3.0, count: 2, meat: 2, growth: 3.4, body: 0xd9a05b, belly: 0xfef3c7, stripe: 0x854d0e },
+    { kind: 'raptor',  name: 'Velociraptor',    role: 'carnivore', weight: 140,  hp: 115,  dmg: 16,  speed: 16, runSpeed: 27, scale: 0.95, r: 3.2, count: 10, meat: 2, growth: 4.2, body: 0xc2410c, belly: 0xffedd5, stripe: 0x431407 },
+    { kind: 'tricera', name: 'Triceratops',     role: 'defender',  weight: 1400, hp: 340,  dmg: 36,  speed: 10, runSpeed: 21, scale: 1.65, r: 4.8, count: 4,  meat: 3, growth: 6.5, body: 0xb47138, belly: 0xfef3c7, stripe: 0x6b3d17, isTricera: true },
+    { kind: 'carno',   name: 'Carnotaurus',     role: 'carnivore', weight: 1600, hp: 310,  dmg: 32,  speed: 13, runSpeed: 25, scale: 1.55, r: 4.5, count: 6,  meat: 3, growth: 7.0, body: 0xb91c1c, belly: 0xfecaca, stripe: 0x450a0a, isCarno: true },
+    { kind: 'spino',   name: 'Spinosaurus',     role: 'carnivore', weight: 3800, hp: 560,  dmg: 52,  speed: 11, runSpeed: 23, scale: 2.15, r: 6.0, count: 3,  meat: 4, growth: 10.0, body: 0x0f766e, belly: 0xccfbf1, stripe: 0x134e4a, isSpino: true },
+    { kind: 'trex',    name: 'T-Rex',           role: 'carnivore', weight: 5200, hp: 720,  dmg: 65,  speed: 11, runSpeed: 24, scale: 2.35, r: 6.4, count: 2,  meat: 4, growth: 12.0, body: 0x991b1b, belly: 0xfecaca, stripe: 0x450a0a },
+    { kind: 'brachio', name: 'Brachiosaurus',   role: 'defender',  weight: 6000, hp: 850,  dmg: 55,  speed: 8,  runSpeed: 14, scale: 2.55, r: 7.2, count: 2,  meat: 5, growth: 14.0, body: 0x5ea84c, belly: 0xf4f7d4, stripe: 0x35692c, isBrachio: true },
+    { kind: 'alpha',   name: 'ALPHA SCARRED REX', role: 'carnivore', weight: 8500, hp: 1200, dmg: 85, speed: 12, runSpeed: 25, scale: 2.9, r: 7.6, count: 1, meat: 6, growth: 20.0, body: 0x450a0a, belly: 0xfdba74, stripe: 0x1c1917, isAlpha: true }
+  ];
+
+  const SKIN_DEFS = [
+    { id: 'natural', name: 'Natural Wild', desc: 'Original species colors', cost: 0, body: null, belly: null, stripe: null, emissive: 0x000000, crown: false },
+    { id: 'biolum',  name: 'Bioluminescent Glow', desc: 'Glowing cyan-emerald hide', cost: 3, body: 0x0891b2, belly: 0xa5f3fc, stripe: 0x10b981, emissive: 0x0e7490, crown: false },
+    { id: 'magma',   name: 'Volcanic Magma', desc: 'Obsidian scales + lava veins (Free on Alpha kill!)', cost: 6, body: 0x292524, belly: 0xf97316, stripe: 0xfb923c, emissive: 0x9a3412, crown: false },
+    { id: 'crown',   name: 'Golden Apex Crown', desc: 'Golden hide + 3D Royal Crown!', cost: 8, body: 0xeab308, belly: 0xfef9c3, stripe: 0xb45309, emissive: 0x713f12, crown: true }
+  ];
+
+  const PERK_DEFS = [
+    { id: 'jaws',    name: 'Crushing Jaws',      desc: '+16% Bite & Tail Slam Damage per level', baseCost: 2, maxLvl: 5 },
+    { id: 'scales',  name: 'Thick Armor Scales', desc: '+45 Max Health per level', baseCost: 2, maxLvl: 5 },
+    { id: 'legs',    name: 'Apex Sprint Tendons', desc: '+8% Movement Speed per level', baseCost: 2, maxLvl: 5 },
+    { id: 'growth',  name: 'Rapid Biomass Growth', desc: '+25% Faster Weight Gain per level', baseCost: 3, maxLvl: 5 }
+  ];
+
+  const SHRINE_LOCS = [
+    { id: 'valley',   name: 'Valley Shrine',  x: -105, z: -75 },
+    { id: 'lagoon',   name: 'Lagoon Shrine',  x: 15,   z: 360 },
+    { id: 'redwoods', name: 'Redwood Shrine', x: -460, z: 45 },
+    { id: 'canyon',   name: 'Canyon Shrine',  x: 450,  z: -25 },
+    { id: 'volcano',  name: 'Volcano Shrine', x: 115,  z: -415 }
+  ];
+
+  function mulberry32(a) {
+    return function() { let t = a += 0x6D2B79F5; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  /* =========================================================================
+     4. BIOMES & SMOOTH TERRAIN
+     ========================================================================= */
+  const lakes = [
+    { x: 35, z: 95, r: 58 }, { x: -160, z: 340, r: 95 },
+    { x: 180, z: 420, r: 82 }, { x: -420, z: -90, r: 68 }, { x: 380, z: 60, r: 64 }
+  ];
+  const volcano = { x: 0, z: -640, r: 190, h: 165 };
+
+  function getBiomeInfo(x, z) {
+    if (Math.hypot(x - volcano.x, z - volcano.z) < 340 || z < -420) return { id: 'volcano', name: '🌋 VOLCANO CALDERA', short: '🌋 Volcano' };
+    if (z > 240) return { id: 'lagoon', name: '💧 CRYSTAL LAGOON', short: '💧 Lagoon' };
+    if (x < -270) return { id: 'redwoods', name: '🌲 ANCIENT REDWOODS', short: '🌲 Redwoods' };
+    if (x > 270) return { id: 'canyon', name: '🏜️ AMBER CANYON', short: '🏜️ Canyon' };
+    return { id: 'valley', name: '🌿 SUNLIT VALLEY', short: '🌿 Valley' };
+  }
+  function getTerrainHeight(x, z) {
+    const dc = Math.hypot(x, z);
+    let h = Math.sin(x * 0.0055) * Math.cos(z * 0.0055) * 14 + Math.sin(x * 0.014 + 1.1) * Math.sin(z * 0.013) * 4.5;
+    if (dc < 120) { const t = Math.max(0, (dc - 40) / 80); h = h * t + 3.2 * (1 - t); } else h += 5.5;
+    if (x > 280) { const ct = Math.min(1, (x - 280) / 220); h += ct * Math.max(0, Math.sin(x * 0.012) * Math.cos(z * 0.012)) * 18; }
+    const vd = Math.hypot(x - volcano.x, z - volcano.z);
+    if (vd < volcano.r + 140) { const vt = Math.max(0, 1 - vd / (volcano.r + 140)); h += vt * vt * 38; }
+    for (const l of lakes) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r + 28) { const lt = Math.max(0, 1 - d / (l.r + 28)); h = h * (1 - lt) - lt * 5.0; } }
+    if (dc > ISLAND_RADIUS - 180) { const ct = Math.min(1.4, (dc - (ISLAND_RADIUS - 180)) / 180); h -= ct * ct * 26; }
+    return h;
+  }
+  function isInWater(x, z, pad = 0) {
+    if (getTerrainHeight(x, z) < -1.1) return true;
+    for (const l of lakes) if (Math.hypot(x - l.x, z - l.z) < l.r + pad) return true;
+    return false;
+  }
+
+  /* =========================================================================
+     5. THREE.JS SOOTHING GHIBLI WORLD + SKY SHADER
+     ========================================================================= */
+  const canvas = document.getElementById('gameCanvas');
+  let renderer, scene, camera, sunLight, hemiLight, skyMat, sunMesh, clouds = [], rainPoints;
+  let blobShadowTex = null, threeReady = false;
+
+  function makeSoftShadowTexture() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(12, 28, 18, 0.45)'); gr.addColorStop(0.65, 'rgba(12, 28, 18, 0.18)'); gr.addColorStop(1, 'rgba(12, 28, 18, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  }
+
+  function initThree() {
+    if (typeof THREE === 'undefined') return;
+    try {
+      const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth < 900;
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'low-power' });
+      renderer.setPixelRatio(isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      blobShadowTex = makeSoftShadowTexture();
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0xbbe8f2, 140, 620);
+
+      camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 1100);
+      camera.position.set(0, 18, 30);
+
+      hemiLight = new THREE.HemisphereLight(0xcff4ff, 0x5c8a47, 1.05); scene.add(hemiLight);
+      sunLight = new THREE.DirectionalLight(0xfff5d6, 1.05); sunLight.position.set(220, 260, 160); scene.add(sunLight);
+
+      skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { topColor: { value: new THREE.Color(0x2a7de1) }, midColor: { value: new THREE.Color(0x88d4f2) }, horizonColor: { value: new THREE.Color(0xffe6b8) } },
+        vertexShader: `varying vec3 vWorldPos; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; varying vec3 vWorldPos; void main() { float h = normalize(vWorldPos).y; vec3 col = mix(horizonColor, midColor, smoothstep(-0.05, 0.28, h)); col = mix(col, topColor, smoothstep(0.24, 0.78, h)); gl_FragColor = vec4(col, 1.0); }`
+      });
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(1250, 24, 16), skyMat));
+
+      sunMesh = new THREE.Mesh(new THREE.SphereGeometry(34, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff8cc, fog: false }));
+      scene.add(sunMesh);
+
+      clouds = [];
+      const cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, fog: false });
+      for (let i = 0; i < 10; i++) {
+        const cg = new THREE.Group();
+        for (let p = 0; p < 4; p++) { const pf = new THREE.Mesh(new THREE.SphereGeometry(14 + (p % 2) * 8, 8, 6), cm); pf.scale.set(1.7, 0.52, 1.15); pf.position.set((p - 1.5) * 14, (p % 2) * 3.5, (p % 3 - 1) * 6); cg.add(pf); }
+        cg.position.set((Math.random() - 0.5) * 1600, 185 + Math.random() * 55, (Math.random() - 0.5) * 1600);
+        scene.add(cg); clouds.push(cg);
+      }
+
+      const rnGeo = new THREE.BufferGeometry(); const rnPos = [];
+      for (let i = 0; i < 160; i++) rnPos.push((Math.random() - 0.5) * 120, Math.random() * 60, (Math.random() - 0.5) * 120);
+      rnGeo.setAttribute('position', new THREE.Float32BufferAttribute(rnPos, 3));
+      rainPoints = new THREE.Points(rnGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.55, transparent: true, opacity: 0 }));
+      scene.add(rainPoints);
+
+      threeReady = true;
+    } catch (_) { threeReady = false; }
+  }
+
+  /* =========================================================================
+     6. STYLIZED 3D MESH FACTORIES
+     ========================================================================= */
+  function addContactShadow(g, r) {
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.2, r * 2.2), new THREE.MeshBasicMaterial({ map: blobShadowTex, transparent: true, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.14; g.add(sh);
+  }
+
+  function createDinoMesh(opts) {
+    const { body, belly, stripe, crest = null, emissive = 0x000000, hasCrown = false, isSpino = false, isBrachio = false, isTricera = false, isCarno = false, isAlpha = false, isPlayer = false, isRecruit = false, baseScale = 1 } = opts;
+    const g = new THREE.Group();
+    const matBody = new THREE.MeshLambertMaterial({ color: body, emissive });
+    const matBelly = new THREE.MeshLambertMaterial({ color: belly, emissive: emissive ? 0x111111 : 0x000000 });
+    const matStripe = new THREE.MeshLambertMaterial({ color: stripe, emissive });
+    const matClaw = new THREE.MeshLambertMaterial({ color: 0xfffbeb });
+    const matEyeWhite = new THREE.MeshBasicMaterial({ color: isAlpha ? 0xff7b00 : 0xffffff });
+    const matPupil = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+    addContactShadow(g, isBrachio ? 3.2 : 2.3);
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(1.38, 12, 10), matBody);
+    torso.scale.set(isBrachio ? 1.15 : 0.88, isBrachio ? 1.05 : 0.86, isBrachio ? 1.65 : 1.5); torso.position.set(0, 2.3, 0); g.add(torso);
+    const bel = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), matBelly);
+    bel.scale.set(0.82, 0.56, 1.4); bel.position.set(0, 1.7, 0.08); g.add(bel);
+
+    if (isSpino) {
+      const sail = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.24, 14, 1, false, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x2dd4bf }));
+      sail.rotation.z = Math.PI / 2; sail.rotation.y = Math.PI / 2; sail.position.set(0, 2.95, -0.1); g.add(sail);
+    } else if (!isBrachio) {
+      for (let i = -1; i <= 1; i++) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 5), crest ? new THREE.MeshLambertMaterial({ color: crest }) : matStripe);
+        sp.position.set(0, 3.32, i * 0.72); sp.rotation.x = -0.22; g.add(sp);
+      }
+    }
+
+    const headGroup = new THREE.Group();
+    if (isBrachio) {
+      const n1 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.94, 3.8, 9), matBody); n1.position.set(0, 4.1, 1.85); n1.rotation.x = 0.4; g.add(n1);
+      const n2 = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.64, 3.5, 9), matBody); n2.position.set(0, 6.8, 2.95); n2.rotation.x = 0.18; g.add(n2);
+      headGroup.position.set(0, 8.4, 3.3);
+    } else {
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.88, 1.9, 9), matBody); neck.position.set(0, 3.05, 1.7); neck.rotation.x = 0.55; g.add(neck);
+      headGroup.position.set(0, 3.65, 2.45);
+    }
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.8, 11, 9), matBody); skull.scale.set(0.92, 0.84, isSpino ? 1.85 : 1.45); skull.position.set(0, 0.16, 0.4); headGroup.add(skull);
+    const jawPivot = new THREE.Group(); jawPivot.position.set(0, -0.18, 0.05);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.58, 9, 7), matBelly); jaw.scale.set(0.92, 0.42, isSpino ? 2.0 : 1.5); jaw.position.set(0, -0.08, 0.55); jawPivot.add(jaw); headGroup.add(jawPivot);
+
+    if (hasCrown) {
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 0.48, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide }));
+      crown.position.set(0, 0.95, 0.25); headGroup.add(crown);
+    }
+    if (isCarno) {
+      const hGeo = new THREE.ConeGeometry(0.16, 0.72, 6);
+      const hL = new THREE.Mesh(hGeo, matClaw); hL.position.set(-0.52, 0.68, 0.25); hL.rotation.z = 0.5;
+      const hR = new THREE.Mesh(hGeo, matClaw); hR.position.set(0.52, 0.68, 0.25); hR.rotation.z = -0.5; headGroup.add(hL, hR);
+    }
+    if (isTricera) {
+      const frill = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.35, 0.24, 11), matBody); frill.rotation.x = Math.PI * 0.42; frill.position.set(0, 0.65, -0.3); headGroup.add(frill);
+      const hGeo = new THREE.ConeGeometry(0.16, 1.6, 6);
+      const h1 = new THREE.Mesh(hGeo, matClaw); h1.rotation.x = Math.PI * 0.42; h1.position.set(-0.55, 0.55, 0.8);
+      const h2 = h1.clone(); h2.position.x = 0.55; headGroup.add(h1, h2);
+    }
+
+    const eyeSize = isPlayer || isRecruit ? 0.24 : 0.19;
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(eyeSize, 8, 8), matEyeWhite); eL.position.set(-0.58, 0.34, 0.5);
+    const pL = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.55, 6, 6), matPupil); pL.position.set(-0.72, 0.35, 0.58);
+    const eR = eL.clone(); eR.position.x = 0.58; const pR = pL.clone(); pR.position.x = 0.72;
+    headGroup.add(eL, pL, eR, pR); g.add(headGroup);
+
+    const tail1 = new THREE.Group(); tail1.position.set(0, 2.3, -1.6);
+    const tm1 = new THREE.Mesh(new THREE.ConeGeometry(0.84, 2.2, 9), matBody); tm1.rotation.x = -Math.PI / 2; tm1.position.z = -1.0; tail1.add(tm1);
+    const tail2 = new THREE.Group(); tail2.position.set(0, 0, -1.9);
+    const tm2 = new THREE.Mesh(new THREE.ConeGeometry(0.54, 2.2, 8), matBody); tm2.rotation.x = -Math.PI / 2; tm2.position.z = -1.0; tail2.add(tm2);
+    const tail3 = new THREE.Group(); tail3.position.set(0, 0, -1.9);
+    const tm3 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.8, 7), matStripe); tm3.rotation.x = -Math.PI / 2; tm3.position.z = -0.8; tail3.add(tm3);
+    tail2.add(tail3); tail1.add(tail2); g.add(tail1);
+
+    function makeLeg(side) {
+      const pv = new THREE.Group(); pv.position.set(side * 0.92, 2.0, -0.2);
+      const th = new THREE.Mesh(new THREE.SphereGeometry(0.58, 8, 7), matBody); th.scale.set(0.8, 1.32, 0.98); th.position.y = -0.45;
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.2, 7), matStripe); sh.position.y = -1.32;
+      const ft = new THREE.Mesh(new THREE.SphereGeometry(0.42, 7, 6), matStripe); ft.scale.set(1.0, 0.45, 1.45); ft.position.set(0, -1.88, 0.18);
+      pv.add(th, sh, ft); return pv;
+    }
+    const legL = makeLeg(-1), legR = makeLeg(1); g.add(legL, legR);
+    if (isBrachio || isTricera) { const fL = makeLeg(-1); fL.position.set(-0.92, 2.0, 1.15); const fR = makeLeg(1); fR.position.set(0.92, 2.0, 1.15); g.add(fL, fR); }
+    if (isRecruit) { const ring = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.4, 16), new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.22; g.add(ring); }
+
+    g.userData = { legL, legR, tail1, tail2, tail3, jaw: jawPivot, matBody, origColor: body };
+    g.scale.setScalar(baseScale);
+    return g;
+  }
+
+  function createMeatCarcass(x, z, value) {
+    const g = new THREE.Group();
+    const meat = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + value * 0.18, 0), new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
+    meat.scale.set(1.3, 0.72, 1.1); meat.position.y = 0.65;
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0xfef9c3 }));
+    bone.rotation.z = Math.PI / 2; bone.position.y = 0.65;
+    g.add(meat, bone); g.position.set(x, getTerrainHeight(x, z), z); return g;
+  }
+
+  function createStoneShrine(x, z, unlocked) {
+    const g = new THREE.Group(), y = getTerrainHeight(x, z), sm = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.5, 1.4, 8), sm); base.position.y = 0.7; g.add(base);
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 11, 1.5), sm); p1.position.set(-3.2, 6, 0); g.add(p1);
+    const p2 = p1.clone(); p2.position.x = 3.2; g.add(p2);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.6, 2.2), sm); top.position.set(0, 11.8, 0); g.add(top);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.8, 0), new THREE.MeshBasicMaterial({ color: unlocked ? 0x22d3ee : 0x64748b }));
+    crystal.position.set(0, 6.2, 0); g.add(crystal);
+    g.position.set(x, y - 0.2, z); g.userData = { crystal }; return g;
+  }
+
+  function createHomeNestMesh(x, z) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 1.1, 7, 14), new THREE.MeshLambertMaterial({ color: 0x855832 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.7; g.add(ring);
+    const em = new THREE.MeshLambertMaterial({ color: 0xfef9c3 });
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const egg = new THREE.Mesh(new THREE.SphereGeometry(0.95, 9, 7), em); egg.scale.set(0.85, 1.25, 0.85); egg.position.set(Math.cos(a) * 1.4, 1.1, Math.sin(a) * 1.4); g.add(egg); }
+    g.position.set(x, getTerrainHeight(x, z), z); return g;
+  }
+
+  function createStylizedTree(x, z, scale, biomeId) {
+    const g = new THREE.Group(), y = getTerrainHeight(x, z), isRed = biomeId === 'redwoods', isCan = biomeId === 'canyon', s = isRed ? scale * 1.85 : scale;
+    addContactShadow(g, 3.6 * s);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * s, 0.95 * s, (isRed ? 14 : 6.5) * s, 7), new THREE.MeshLambertMaterial({ color: isRed ? 0x6d3f2b : 0x7c5338 }));
+    trunk.position.y = (isRed ? 7 : 3.2) * s; g.add(trunk);
+    if (isCan) {
+      const cm = new THREE.MeshLambertMaterial({ color: 0x65a34e });
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const lf = new THREE.Mesh(new THREE.ConeGeometry(1.1 * s, 4.5 * s, 4), cm); lf.position.set(Math.cos(a) * 1.8 * s, 6.2 * s, Math.sin(a) * 1.8 * s); lf.rotation.z = -Math.cos(a) * 0.95; lf.rotation.x = Math.sin(a) * 0.95; g.add(lf); }
+    } else {
+      const c1 = isRed ? 0x246b3e : 0x3b8c43, c2 = isRed ? 0x2f854d : 0x52a84b, ly = isRed ? 3 : 2;
+      for (let i = 0; i < ly; i++) { const cn = new THREE.Mesh(new THREE.ConeGeometry((4.4 - i * 0.85) * s, 5.0 * s, 8), new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? c1 : c2 })); cn.position.y = ((isRed ? 11.5 : 5.8) + i * 2.9) * s; g.add(cn); }
+    }
+    g.position.set(x, y - 0.3, z); return g;
+  }
+
+  function createFernBush(x, z, r) {
+    const g = new THREE.Group(), y = getTerrainHeight(x, z), fm = new THREE.MeshLambertMaterial({ color: 0x3fa34d, side: THREE.DoubleSide });
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const fr = new THREE.Mesh(new THREE.ConeGeometry(r * 0.36, r * 1.15, 4), fm); fr.position.set(Math.cos(a) * r * 0.32, r * 0.36, Math.sin(a) * r * 0.32); fr.rotation.z = -Math.cos(a) * 0.62; fr.rotation.x = Math.sin(a) * 0.62; g.add(fr); }
+    g.position.set(x, y, z); return g;
+  }
+
+  function createSafeCave(x, z, r) {
+    const g = new THREE.Group(), y = getTerrainHeight(x, z);
+    const dome = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 1.08, 1), new THREE.MeshLambertMaterial({ color: 0x8a8275 }));
+    dome.scale.set(1.2, 0.78, 1.2); dome.position.y = r * 0.34; g.add(dome);
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.48, r * 0.56, r * 0.65, 10), new THREE.MeshBasicMaterial({ color: 0x171412 }));
+    hole.rotation.x = Math.PI / 2; hole.position.set(0, r * 0.28, r * 0.78); g.add(hole);
+    g.position.set(x, y - 0.3, z); return g;
+  }
+
+  function createSecretCrystalCave(x, z, r) {
+    const g = createSafeCave(x, z, r);
+    const cMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+    for (let i = -1; i <= 1; i++) {
+      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), cMat);
+      cr.position.set(i * 3.8, 2.8, r * 0.85);
+      g.add(cr);
+    }
+    return g;
+  }
+
+  /* =========================================================================
+     7. LIVE ECOSYSTEM & PLAYER STATE
+     ========================================================================= */
+  let worldGroup = null, rafId = null, lastFrame = 0, hitStop = 0;
+  let gameRunning = false, paused = false, photoMode = false, activeSession = null;
+  let failedPinCount = 0, pinLockUntil = 0;
+
+  const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0 }, btnState = { sprint: false };
+  const camOrbit = { yaw: 0, pitch: 0.34, dragging: false, lastX: 0, lastY: 0, pointerId: null };
+
+  const world = {
+    caves: [], ferns: [], trees: [], berries: [], meats: [], ambers: [], shrines: [],
+    recruits: [], packBuddies: [], dinos: [], smokePuffs: [], nestMesh: null,
+    activeTarget: null, targetTimer: 0,
+    timeOfDay: 0.30, dayCount: 1, weather: 'clear', weatherTimer: 25, lightningCd: 8,
+    screenShake: 0, autosaveTimer: 15, lastBiomeId: 'valley'
+  };
+
+  const player = {
+    name: 'Rexy', species: 'raptor', x: 0, z: 0, angle: 0,
+    hp: 90, maxHp: 90, hunger: 100, thirst: 100, stamina: 100, oxygen: 100,
+    growth: 0, stageIdx: 0, amber: 0, kills: 0,
+    perks: { jaws: 0, scales: 0, legs: 0, growth: 0 },
+    unlockedSkins: ['natural'], equippedSkin: 'natural',
+    unlockedShrines: [], codex: [], visitedBiomes: ['valley'],
+    packCount: 0, nest: null, bossDefeated: false,
+    hiding: false, diving: false, swimming: false, inCover: false, inCave: false,
+    biteCd: 0, biteAnim: 0, heavyCd: 0, roarCd: 0,
+    invulnTimer: 0, hurtFlash: 0, walkPhase: 0, dead: false, mesh: null
+  };
+
+  function getStage(g) { for (let i = STAGES.length - 1; i >= 0; i--) if (g >= STAGES[i].min) return i; return 0; }
+  function recomputePlayerCaps() {
+    const st = STAGES[player.stageIdx], sp = SPECIES_CONFIG[player.species] || SPECIES_CONFIG.raptor;
+    player.maxHp = Math.round(st.maxHp * sp.hpMult + (player.perks.scales || 0) * 45);
+    if (player.hp > player.maxHp) player.hp = player.maxHp;
+  }
+
+  function showTip(msg) {
+    const area = document.getElementById('tipArea');
+    area.innerHTML = '';
+    const el = document.createElement('div'); el.className = 'tip-pill'; el.textContent = msg;
+    area.appendChild(el); setTimeout(() => { if (el.parentNode) el.remove(); }, 3400);
+  }
+
+  function spawnFloatingNumber(worldPos, text, color = '#fde047') {
+    if (!threeReady || !camera) return;
+    const v = worldPos.clone().project(camera);
+    if (v.z > 1) return;
+    const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = 'dmg-num'; el.textContent = text; el.style.color = color;
+    el.style.left = `${sx}px`; el.style.top = `${sy}px`;
+    document.getElementById('fxLayer').appendChild(el);
+    setTimeout(() => el.remove(), 860);
+  }
+
+  function rebuildPlayerMesh() {
+    if (!worldGroup) return;
+    if (player.mesh) worldGroup.remove(player.mesh);
+    const sp = SPECIES_CONFIG[player.species] || SPECIES_CONFIG.raptor;
+    const sk = SKIN_DEFS.find(s => s.id === player.equippedSkin) || SKIN_DEFS[0];
+    player.mesh = createDinoMesh({
+      body: sk.body !== null ? sk.body : sp.body, belly: sk.belly !== null ? sk.belly : sp.belly,
+      stripe: sk.stripe !== null ? sk.stripe : sp.stripe, crest: sp.crest,
+      emissive: sk.emissive || 0x000000, hasCrown: !!sk.crown, isPlayer: true, baseScale: getPlayerScale()
+    });
+    player.mesh.position.set(player.x, getTerrainHeight(player.x, player.z), player.z);
+    worldGroup.add(player.mesh);
+  }
+
+  function spawnPackBuddy() {
+    if (!worldGroup || world.packBuddies.length >= 3) return;
+    const sp = SPECIES_CONFIG[player.species] || SPECIES_CONFIG.raptor;
+    const bx = player.x + (Math.random() - 0.5) * 10, bz = player.z + (Math.random() - 0.5) * 10;
+    const mesh = createDinoMesh({ body: sp.body, belly: sp.belly, stripe: sp.stripe, isPlayer: true, baseScale: Math.max(0.62, getPlayerScale() * 0.72) });
+    mesh.position.set(bx, getTerrainHeight(bx, bz), bz); worldGroup.add(mesh);
+    world.packBuddies.push({ x: bx, z: bz, angle: 0, walkPhase: Math.random() * 6, biteCd: 0, mesh });
+    player.packCount = world.packBuddies.length;
+  }
+
+  /* =========================================================================
+     8. BUILD LIVING 5-BIOME ECOSYSTEM
+     ========================================================================= */
+  function buildPrehistoricWorld() {
+    if (!threeReady) return;
+    if (worldGroup) scene.remove(worldGroup);
+    worldGroup = new THREE.Group(); scene.add(worldGroup);
+    world.smokePuffs = []; world.packBuddies = []; world.meats = []; world.nestMesh = null;
+
+    const rng = mulberry32(68000000);
+
+    // Terrain
+    const seg = 56, terrainGeo = new THREE.PlaneGeometry(2400, 2400, seg, seg);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const pos = terrainGeo.attributes.position, cols = [];
+    const cM = new THREE.Color(0x6db852), cS = new THREE.Color(0x90cc62), cR = new THREE.Color(0x4f9148),
+          cSd = new THREE.Color(0xebd89e), cC = new THREE.Color(0xd99455), cV = new THREE.Color(0x635750);
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i), vz = pos.getZ(i), vy = getTerrainHeight(vx, vz); pos.setY(i, vy);
+      const b = getBiomeInfo(vx, vz).id; let c = cM.clone();
+      if (vy < 0.8) c.copy(cSd); else if (b === 'volcano') c.copy(cV); else if (b === 'canyon') c.copy(cC); else if (b === 'redwoods') c.copy(cR); else if (vy > 8) c.copy(cS);
+      cols.push(c.r, c.g, c.b);
+    }
+    terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); terrainGeo.computeVertexNormals();
+    worldGroup.add(new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+    // Ocean
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3400, 3400), new THREE.MeshLambertMaterial({ color: 0x22b8cf, transparent: true, opacity: 0.85 }));
+    ocean.rotation.x = -Math.PI / 2; ocean.position.y = -1.4; worldGroup.add(ocean);
+
+    // Volcano
+    const vy = getTerrainHeight(volcano.x, volcano.z);
+    const vc = new THREE.Mesh(new THREE.ConeGeometry(volcano.r, volcano.h, 18, 1, true), new THREE.MeshLambertMaterial({ color: 0x4f4641, side: THREE.DoubleSide }));
+    vc.position.set(volcano.x, vy + volcano.h * 0.44, volcano.z); worldGroup.add(vc);
+    const lv = new THREE.Mesh(new THREE.CircleGeometry(volcano.r * 0.25, 16), new THREE.MeshBasicMaterial({ color: 0xff7b29 }));
+    lv.rotation.x = -Math.PI / 2; lv.position.set(volcano.x, vy + volcano.h * 0.78, volcano.z); worldGroup.add(lv);
+    for (let s = 0; s < 5; s++) {
+      const sm = new THREE.Mesh(new THREE.SphereGeometry(14 + s * 4, 8, 6), new THREE.MeshLambertMaterial({ color: 0xe7e5e4, transparent: true, opacity: 0.32 }));
+      worldGroup.add(sm); world.smokePuffs.push({ mesh: sm, baseX: volcano.x, baseZ: volcano.z, baseY: vy + volcano.h * 0.82, offset: s * 0.2 });
+    }
+
+    // Shrines
+    world.shrines = [];
+    for (const sl of SHRINE_LOCS) {
+      const mesh = createStoneShrine(sl.x, sl.z, player.unlockedShrines.includes(sl.id));
+      worldGroup.add(mesh); world.shrines.push({ ...sl, mesh });
+    }
+
+    // Caves
+    world.caves = [
+      { x: 48, z: -24, r: 9.5 }, { x: -65, z: 45, r: 9.5 }, { x: 185, z: 120, r: 9.5 },
+      { x: -195, z: 220, r: 9.5 }, { x: -380, z: 30, r: 9.5 }, { x: 360, z: -60, r: 9.5 },
+      { x: 120, z: -340, r: 9.5 }, { x: -160, z: -380, r: 9.5 }, { x: 40, z: 480, r: 9.5 }
+    ];
+    for (const c of world.caves) worldGroup.add(createSafeCave(c.x, c.z, c.r));
+
+    // Ferns & Trees (Optimized + Distance-Culled for Cool Mobile Thermals!)
+    world.ferns = [];
+    for (let i = 0; i < 48; i++) {
+      const a = rng() * Math.PI * 2, d = 32 + rng() * (ISLAND_RADIUS - 140), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (isInWater(x, z, 8) || Math.hypot(x - volcano.x, z - volcano.z) < volcano.r) continue;
+      const r = 6.8 + rng() * 3.5; const m = createFernBush(x, z, r);
+      world.ferns.push({ x, z, r, mesh: m }); worldGroup.add(m);
+    }
+    world.trees = [];
+    for (let i = 0; i < 90; i++) {
+      const a = rng() * Math.PI * 2, d = 45 + rng() * (ISLAND_RADIUS - 130), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (isInWater(x, z, 10) || Math.hypot(x - volcano.x, z - volcano.z) < volcano.r + 15) continue;
+      const b = getBiomeInfo(x, z).id; if (b === 'volcano' && rng() > 0.25) continue;
+      const tm = createStylizedTree(x, z, 1.0 + rng() * 1.1, b);
+      world.trees.push({ x, z, mesh: tm }); worldGroup.add(tm);
+    }
+
+    // Berries & Golden Amber
+    world.berries = [];
+    for (let i = 0; i < 36; i++) {
+      const a = rng() * Math.PI * 2, d = 18 + rng() * (ISLAND_RADIUS - 150), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (isInWater(x, z, 5)) continue;
+      const g = new THREE.Group();
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 7), new THREE.MeshLambertMaterial({ color: 0x2f8541 }));
+      const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff4d6d })); b1.position.set(0.55, 0.7, 0.4);
+      const b2 = b1.clone(); b2.position.set(-0.5, 0.8, -0.35); g.add(bush, b1, b2);
+      g.position.set(x, getTerrainHeight(x, z) + 0.5, z); worldGroup.add(g);
+      world.berries.push({ x, z, mesh: g });
+    }
+    world.ambers = [];
+    for (let i = 0; i < 26; i++) spawnAmber();
+
+    // Friendly Pack Recruits
+    world.recruits = [];
+    for (const [rx, rz] of [[-46, -16], [68, 38], [-170, 115], [185, -80]]) {
+      const mesh = createDinoMesh({ body: 0x34d399, belly: 0xecfdf5, stripe: 0x059669, isRecruit: true, baseScale: 0.65 });
+      mesh.position.set(rx, getTerrainHeight(rx, rz), rz); worldGroup.add(mesh);
+      world.recruits.push({ x: rx, z: rz, angle: rng() * Math.PI * 2, mesh });
+    }
+
+    // LIVING ECOSYSTEM DINOSAURS (All 9 Species — Every single one fightable & killable!)
+    world.dinos = [];
+    for (const sp of DINO_SPECIES) {
+      for (let i = 0; i < sp.count; i++) {
+        if (sp.isAlpha && player.bossDefeated) continue;
+        spawnWildDino(sp, rng, i < 4 && sp.kind === 'compy');
+      }
+    }
+
+    rebuildPlayerMesh();
+    if (player.nest) { world.nestMesh = createHomeNestMesh(player.nest.x, player.nest.z); worldGroup.add(world.nestMesh); }
+    const savedPack = Math.min(3, player.packCount || 0);
+    for (let i = 0; i < savedPack; i++) spawnPackBuddy();
+  }
+
+  function spawnWildDino(sp, rngFn = Math.random, nearSpawn = false) {
+    if (!worldGroup) return;
+    let x, z;
+    if (sp.isAlpha) { x = 20; z = -450; }
+    else if (nearSpawn) { const a = rngFn() * Math.PI * 2, d = 24 + rngFn() * 35; x = Math.cos(a) * d; z = Math.sin(a) * d; }
+    else {
+      const minD = sp.weight > 1000 ? 200 : 45;
+      const a = rngFn() * Math.PI * 2, d = minD + rngFn() * (ISLAND_RADIUS - minD - 130);
+      x = Math.cos(a) * d; z = Math.sin(a) * d;
+    }
+    const mesh = createDinoMesh({
+      body: sp.body, belly: sp.belly, stripe: sp.stripe,
+      isSpino: !!sp.isSpino, isCarno: !!sp.isCarno, isTricera: !!sp.isTricera,
+      isBrachio: !!sp.isBrachio, isAlpha: !!sp.isAlpha, baseScale: sp.scale
+    });
+    mesh.position.set(x, getTerrainHeight(x, z), z); worldGroup.add(mesh);
+    world.dinos.push({
+      ...sp, maxHp: sp.hp, x, z, angle: rngFn() * Math.PI * 2,
+      state: 'wander', stateTimer: 0, wanderTimer: 2 + rngFn() * 4,
+      chaseTimer: 0, coolDown: 0, attackCd: 0, hitFlash: 0, walkPhase: rngFn() * 10,
+      targetEntity: null, dead: false, mesh
+    });
+  }
+
+  function spawnAmber() {
+    if (!worldGroup) return;
+    const a = Math.random() * Math.PI * 2, d = 45 + Math.random() * (ISLAND_RADIUS - 160), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (isInWater(x, z, 6)) return;
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.75, roughness: 0.2 }));
+    mesh.position.set(x, getTerrainHeight(x, z) + 1.9, z); worldGroup.add(mesh);
+    world.ambers.push({ x, z, pulse: Math.random() * 6, mesh });
+  }
+
+  /* =========================================================================
+     9. VISCERAL COMBAT & KILL SYSTEM (Kill ANY Dino -> Drops Meat Carcasses!)
+     ========================================================================= */
+  function damageDino(d, dmg, fromPlayer = true) {
+    if (d.dead) return;
+    d.hp -= dmg;
+    d.hitFlash = 0.22;
+    if (d.mesh && d.mesh.userData.matBody) d.mesh.userData.matBody.color.setHex(0xff3b3b);
+
+    // Knockback
+    const ka = Math.atan2(d.x - player.x, d.z - player.z);
+    d.x += Math.sin(ka) * (fromPlayer ? 5.5 : 2.5);
+    d.z += Math.cos(ka) * (fromPlayer ? 5.5 : 2.5);
+
+    if (fromPlayer) {
+      world.activeTarget = d; world.targetTimer = 5.0;
+      spawnFloatingNumber(new THREE.Vector3(d.x, getTerrainHeight(d.x, d.z) + 3.5 * d.scale, d.z), `-${dmg}`, '#fde047');
+      if (!player.codex.includes(d.kind)) player.codex.push(d.kind);
+      // Provoked defenders & carnivores fight back! Prey flees!
+      if (d.role === 'prey') { d.state = 'flee'; d.stateTimer = 4.5; }
+      else { d.state = 'fight_player'; d.chaseTimer = 8.0; }
+    }
+
+    if (d.hp <= 0) killDino(d, fromPlayer);
+  }
+
+  function killDino(d, byPlayer) {
+    d.dead = true;
+    if (worldGroup && d.mesh) worldGroup.remove(d.mesh);
+
+    // Drop Juicy Edible Meat Carcasses!
+    for (let i = 0; i < d.meat; i++) {
+      const mx = d.x + (Math.random() - 0.5) * 6, mz = d.z + (Math.random() - 0.5) * 6;
+      const cm = createMeatCarcass(mx, mz, d.meat);
+      if (worldGroup) worldGroup.add(cm);
+      world.meats.push({ x: mx, z: mz, nutrition: 34, growthGain: d.growth / d.meat, life: 60, mesh: cm });
+    }
+
+    if (byPlayer) {
+      hitStop = 0.065; // Crisp studio impact hit-stop!
+      world.screenShake = 0.65;
+      AudioEngine.kill();
+      player.kills++;
+      const amberDrop = d.isAlpha ? 10 : (d.weight >= 3000 ? 4 : (d.weight >= 1000 ? 2 : 1));
+      player.amber += amberDrop;
+      if (d.isAlpha) {
+        player.bossDefeated = true;
+        if (!player.unlockedSkins.includes('magma')) player.unlockedSkins.push('magma');
+        if (!player.unlockedSkins.includes('crown')) player.unlockedSkins.push('crown');
+        showTip(`👑 ALPHA SCARRED REX SLAIN! +10 🟠 Amber & Magma/Crown Skins Unlocked!`);
+      } else {
+        showTip(`☠️ Killed ${d.name} (${d.weight.toLocaleString()} kg)! Eat the fresh Meat Carcass! (+${amberDrop} 🟠)`);
+      }
+      if (world.activeTarget === d) { world.activeTarget = null; document.getElementById('targetBar').classList.remove('show'); }
+      saveCurrentSession(false);
+    }
+
+    // Respawn a new dino of this species far away later so the ecosystem stays alive!
+    if (!d.isAlpha) {
+      const spDef = DINO_SPECIES.find(s => s.kind === d.kind);
+      if (spDef) setTimeout(() => { if (gameRunning) spawnWildDino(spDef, Math.random, false); }, 18000);
+    }
+  }
+
+  function performBite() {
+    if (!gameRunning || paused || player.dead || player.biteCd > 0) return;
+    player.biteCd = 0.42; player.biteAnim = 0.25;
+    AudioEngine.bite();
+    // Snappy forward lunge!
+    player.x += Math.sin(player.angle) * (3.5 + getPlayerScale() * 1.4);
+    player.z += Math.cos(player.angle) * (3.5 + getPlayerScale() * 1.4);
+
+    const dmg = getPlayerBiteDmg();
+    const reach = 7.5 + getPlayerScale() * 3.8;
+    let hit = false;
+    for (const d of world.dinos) {
+      if (d.dead) continue;
+      if (Math.hypot(d.x - player.x, d.z - player.z) < reach + d.r) {
+        damageDino(d, dmg, true);
+        hit = true;
+      }
+    }
+    if (hit) world.screenShake = Math.max(world.screenShake, 0.28);
+  }
+
+  function performHeavySlam() {
+    if (!gameRunning || paused || player.dead || player.heavyCd > 0) return;
+    if (player.stamina < 22) { showTip('⚡ Low Stamina!'); return; }
+    player.stamina -= 22; player.heavyCd = 2.8; player.biteAnim = 0.35;
+    AudioEngine.heavy(); world.screenShake = Math.max(world.screenShake, 0.55);
+
+    const dmg = Math.round(getPlayerBiteDmg() * 1.65);
+    const reach = 10 + getPlayerScale() * 4.8;
+    let hits = 0;
+    for (const d of world.dinos) {
+      if (d.dead) continue;
+      if (Math.hypot(d.x - player.x, d.z - player.z) < reach + d.r) {
+        damageDino(d, dmg, true);
+        if (!d.dead) { d.state = 'stunned'; d.stateTimer = 1.8; }
+        hits++;
+      }
+    }
+    if (hits > 0) showTip(`💥 HEAVY TAIL SLAM! Hit ${hits} dinosaur(s) for ${dmg} DMG!`);
+  }
+
+  function performRoar() {
+    if (!gameRunning || paused || player.dead || player.roarCd > 0) return;
+    player.roarCd = 6.0; AudioEngine.roar(player.stageIdx >= 2); world.screenShake = 0.45;
+    const myW = getPlayerWeight();
+    let scared = 0;
+    for (const d of world.dinos) {
+      if (d.dead) continue;
+      if (Math.hypot(d.x - player.x, d.z - player.z) < 95 && d.weight < myW * 0.9) {
+        d.state = 'flee'; d.stateTimer = 6.0; scared++;
+      }
+    }
+    showTip(scared > 0 ? `🦖 Primal Roar scared ${scared} smaller dinosaur(s)!` : '🦖 Your Primal Roar echoed across the island!');
+  }
+
+  function performInteract() {
+    if (!gameRunning || paused || player.dead) return;
+    // 1. Recruit Pack Buddy
+    for (let i = world.recruits.length - 1; i >= 0; i--) {
+      const r = world.recruits[i];
+      if (Math.hypot(r.x - player.x, r.z - player.z) < 16) {
+        if (world.packBuddies.length >= 3) { showTip('🐾 Pack is full (3/3)!'); return; }
+        if (worldGroup && r.mesh) worldGroup.remove(r.mesh);
+        world.recruits.splice(i, 1); spawnPackBuddy(); AudioEngine.grow();
+        showTip('🐾 Pack Buddy joined! They will hunt & fight alongside you!');
+        saveCurrentSession(false); return;
+      }
+    }
+    // 2. Drink Water
+    if (isInWater(player.x, player.z, 18)) {
+      player.thirst = Math.min(100, player.thirst + 45); player.stamina = Math.min(100, player.stamina + 25);
+      AudioEngine.drink(); showTip('💧 Drank fresh water!'); return;
+    }
+    showTip('Hunt smaller dinos with SPACE/Bite for Meat, or drink at any blue lake!');
+  }
+
+  function addGrowth(amount) {
+    const prev = player.stageIdx;
+    const mult = 1 + (player.perks.growth || 0) * 0.25;
+    const pacing = 0.65 + (1 - player.growth / 120) * 0.35;
+    player.growth = Math.min(100, player.growth + amount * mult * pacing);
+    const ns = getStage(player.growth);
+    if (ns > prev) {
+      player.stageIdx = ns; recomputePlayerCaps(); player.hp = player.maxHp;
+      AudioEngine.grow();
+      const w = getPlayerWeight().toLocaleString();
+      showTip(`🌟 GREW TO ${STAGES[ns].name.toUpperCase()} (${w} kg)! Bite Power: ${getPlayerBiteDmg()} DMG!`);
+      saveCurrentSession(false);
+    }
+  }
+
+  /* =========================================================================
+     10. SAVE & LOAD SERIALIZATION
+     ========================================================================= */
+  function serializePlayerState() {
+    return {
+      name: player.name, species: player.species, x: Math.round(player.x), z: Math.round(player.z),
+      hp: Math.round(player.hp), hunger: Math.round(player.hunger), thirst: Math.round(player.thirst),
+      stamina: Math.round(player.stamina), growth: Number(player.growth.toFixed(2)), amber: player.amber, kills: player.kills,
+      perks: { ...player.perks }, unlockedSkins: [...player.unlockedSkins], equippedSkin: player.equippedSkin,
+      unlockedShrines: [...player.unlockedShrines], codex: [...player.codex], visitedBiomes: [...player.visitedBiomes],
+      packCount: world.packBuddies.length, nest: player.nest, bossDefeated: player.bossDefeated,
+      dayCount: world.dayCount, timeOfDay: Number(world.timeOfDay.toFixed(3)), updatedAt: Date.now()
+    };
+  }
+  function applyPlayerState(d) {
+    player.name = d.name || 'Rexy'; player.species = SPECIES_CONFIG[d.species] ? d.species : 'raptor';
+    player.x = typeof d.x === 'number' && Math.hypot(d.x, d.z || 0) < ISLAND_RADIUS ? d.x : 0;
+    player.z = typeof d.z === 'number' && Math.hypot(d.x || 0, d.z) < ISLAND_RADIUS ? d.z : 0;
+    player.growth = Math.max(0, Math.min(100, Number(d.growth) || 0)); player.stageIdx = getStage(player.growth);
+    player.amber = Number(d.amber) || 0; player.kills = Number(d.kills) || 0;
+    player.perks = { jaws: 0, scales: 0, legs: 0, growth: 0, ...(d.perks || {}) };
+    player.unlockedSkins = Array.isArray(d.unlockedSkins) ? d.unlockedSkins : ['natural'];
+    player.equippedSkin = d.equippedSkin || 'natural';
+    player.unlockedShrines = Array.isArray(d.unlockedShrines) ? d.unlockedShrines : [];
+    player.codex = Array.isArray(d.codex) ? d.codex : [];
+    player.visitedBiomes = Array.isArray(d.visitedBiomes) ? d.visitedBiomes : ['valley'];
+    player.packCount = Number(d.packCount) || 0; player.nest = d.nest || null; player.bossDefeated = !!d.bossDefeated;
+    recomputePlayerCaps();
+    player.hp = Math.max(35, Math.min(player.maxHp, Number(d.hp) || player.maxHp));
+    player.hunger = Math.max(30, Math.min(100, Number(d.hunger) || 100));
+    player.thirst = Math.max(30, Math.min(100, Number(d.thirst) || 100));
+    player.stamina = Math.max(35, Math.min(100, Number(d.stamina) || 100));
+    player.oxygen = 100; player.dead = false;
+    world.dayCount = Number(d.dayCount) || 1; world.timeOfDay = typeof d.timeOfDay === 'number' ? d.timeOfDay : 0.30;
+    world.lastBiomeId = getBiomeInfo(player.x, player.z).id;
+  }
+  function saveCurrentSession(showMsg = false) {
+    if (!activeSession) return false;
+    const v = readVault();
+    const payload = btoa(unescape(encodeURIComponent(xorCipher(JSON.stringify(serializePlayerState()), activeSession.pinHash))));
+    v[activeSession.id] = {
+      id: activeSession.id, salt: activeSession.salt, pinHash: activeSession.pinHash,
+      previewName: player.name, previewStage: STAGES[player.stageIdx].name,
+      previewGrowth: Math.floor(player.growth), payload, updatedAt: Date.now()
+    };
+    writeVault(v);
+    if (showMsg) showTip('💾 Progress saved & PIN-locked!');
+    return true;
+  }
+  function generateExportCode() {
+    if (!activeSession) return '';
+    saveCurrentSession(false);
+    const rec = readVault()[activeSession.id];
+    return 'DINOERA1:' + btoa(JSON.stringify({ v: 1, id: rec.id, salt: rec.salt, h: rec.pinHash, p: rec.payload }));
+  }
+
+  /* =========================================================================
+     11. UNIFIED CATEGORIZED HUB MENU (Map | Evolve | Pack | Codex | Save)
+     ========================================================================= */
+  let currentMenuTab = 'map';
+  function openMenu(tab = currentMenuTab) {
+    if (!gameRunning || player.dead) return;
+    paused = true; currentMenuTab = tab;
+    document.getElementById('menuAmberBadge').textContent = `🟠 ${player.amber} Amber • ☠️ ${player.kills} Kills`;
+    document.getElementById('menuOverlay').classList.remove('hidden');
+    switchMenuTab(tab);
+  }
+  function closeMenu() { document.getElementById('menuOverlay').classList.add('hidden'); paused = false; }
+
+  function switchMenuTab(tab) {
+    currentMenuTab = tab;
+    const map = { map: 'mPanelMap', evolve: 'mPanelEvolve', pack: 'mPanelPack', codex: 'mPanelCodex', save: 'mPanelSave' };
+    const btns = { map: 'mTabMap', evolve: 'mTabEvolve', pack: 'mTabPack', codex: 'mTabCodex', save: 'mTabSave' };
+    for (const k of Object.keys(map)) {
+      document.getElementById(map[k]).classList.toggle('hidden', k !== tab);
+      document.getElementById(btns[k]).classList.toggle('active', k === tab);
+    }
+    if (tab === 'map') drawWorldMap();
+    if (tab === 'evolve') renderEvolvePanel();
+    if (tab === 'pack') {
+      document.getElementById('menuPackCount').textContent = `${world.packBuddies.length} / 3`;
+      document.getElementById('menuNestState').textContent = player.nest ? 'Built ✅' : 'Not Built';
+    }
+    if (tab === 'codex') renderCodexPanel();
+    if (tab === 'save') {
+      document.getElementById('vaultIdText').textContent = activeSession ? activeSession.id : '-';
+      document.getElementById('vaultMsg').className = 'msg-box';
+    }
+  }
+
+  function drawWorldMap() {
+    const mc = document.getElementById('worldMapCanvas'), g = mc.getContext('2d');
+    const W = mc.width, H = mc.height, cx = W / 2, cy = H / 2, sc = (W * 0.44) / ISLAND_RADIUS;
+    g.fillStyle = '#0e6b85'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ebd89e'; g.beginPath(); g.arc(cx, cy, ISLAND_RADIUS * sc, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#6db852'; g.beginPath(); g.arc(cx, cy, (ISLAND_RADIUS - 85) * sc, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(79,145,72,0.7)'; g.beginPath(); g.arc(cx - 420 * sc, cy, 320 * sc, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(217,148,85,0.78)'; g.beginPath(); g.arc(cx + 420 * sc, cy, 320 * sc, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(99,87,80,0.85)'; g.beginPath(); g.arc(cx, cy - 610 * sc, 260 * sc, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff7b29'; g.beginPath(); g.arc(cx + volcano.x * sc, cy + volcano.z * sc, 16, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#22b8cf'; for (const l of lakes) { g.beginPath(); g.arc(cx + l.x * sc, cy + l.z * sc, Math.max(8, l.r * sc), 0, Math.PI * 2); g.fill(); }
+    for (const c of world.caves) { g.fillStyle = c.secret ? '#c084fc' : '#34d399'; g.fillRect(cx + c.x * sc - 4, cy + c.z * sc - 4, 8, 8); }
+    for (const s of world.shrines) { g.fillStyle = player.unlockedShrines.includes(s.id) ? '#22d3ee' : '#94a3b8'; g.beginPath(); g.arc(cx + s.x * sc, cy + s.z * sc, 6, 0, Math.PI * 2); g.fill(); }
+    if (player.nest) { g.fillStyle = '#fde047'; g.beginPath(); g.arc(cx + player.nest.x * sc, cy + player.nest.z * sc, 7, 0, Math.PI * 2); g.fill(); }
+    for (const d of world.dinos) {
+      if (d.dead) continue;
+      g.fillStyle = d.isAlpha ? '#f97316' : (d.weight > getPlayerWeight() * 1.2 ? '#ef4444' : '#bbf7d0');
+      g.beginPath(); g.arc(cx + d.x * sc, cy + d.z * sc, d.isAlpha ? 7 : 3, 0, Math.PI * 2); g.fill();
+    }
+    g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.fillText('🌋 VOLCANO', cx, cy - 520 * sc); g.fillText('🌲 REDWOODS', cx - 440 * sc, cy - 18);
+    g.fillText('🏜️ CANYON', cx + 440 * sc, cy - 18); g.fillText('🌿 VALLEY', cx, cy - 30); g.fillText('💧 LAGOON', cx, cy + 460 * sc);
+    const px = cx + player.x * sc, pz = cy + player.z * sc;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(px, pz, 7.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#22c55e'; g.beginPath(); g.arc(px, pz, 5, 0, Math.PI * 2); g.fill();
+
+    const ft = document.getElementById('fastTravelBtns'); ft.innerHTML = '';
+    if (player.nest) { const b = document.createElement('button'); b.className = 'small-btn'; b.type = 'button'; b.textContent = '🪺 Fast-Travel: Nest'; b.addEventListener('click', () => fastTravel(player.nest.x, player.nest.z, 'Home Nest')); ft.appendChild(b); }
+    for (const s of world.shrines) if (player.unlockedShrines.includes(s.id)) {
+      const b = document.createElement('button'); b.className = 'small-btn'; b.type = 'button'; b.textContent = `⛩️ ${s.name}`;
+      b.addEventListener('click', () => fastTravel(s.x, s.z + 10, s.name)); ft.appendChild(b);
+    }
+  }
+  function fastTravel(tx, tz, lbl) {
+    player.x = tx; player.z = tz; for (const b of world.packBuddies) { b.x = tx + 5; b.z = tz + 5; }
+    closeMenu(); AudioEngine.shrine(); showTip(`✨ Fast-traveled to ${lbl}!`);
+  }
+
+  function renderEvolvePanel() {
+    const list = document.getElementById('evolveList'); list.innerHTML = '';
+    for (const p of PERK_DEFS) {
+      const lvl = player.perks[p.id] || 0, cost = p.baseCost + lvl * 2, maxed = lvl >= p.maxLvl;
+      const row = document.createElement('div'); row.className = 'perk-item';
+      row.innerHTML = `<div class="perk-info"><h4>${p.name} <span style="color:var(--emerald);font-size:11px;">Lv ${lvl}/${p.maxLvl}</span></h4><p>${p.desc}</p></div><button class="perk-buy" type="button" ${maxed || player.amber < cost ? 'disabled' : ''}>${maxed ? 'MAXED' : `${cost} 🟠`}</button>`;
+      row.querySelector('button').addEventListener('click', () => {
+        if (maxed || player.amber < cost) return;
+        player.amber -= cost; player.perks[p.id] = lvl + 1; recomputePlayerCaps();
+        if (p.id === 'scales') player.hp = Math.min(player.maxHp, player.hp + 45);
+        AudioEngine.grow(); saveCurrentSession(false); openMenu('evolve');
+      });
+      list.appendChild(row);
+    }
+    for (const sk of SKIN_DEFS) {
+      const owned = player.unlockedSkins.includes(sk.id), eq = player.equippedSkin === sk.id;
+      const row = document.createElement('div'); row.className = 'perk-item';
+      row.innerHTML = `<div class="perk-info"><h4>✨ ${sk.name}</h4><p>${sk.desc}</p></div><button class="perk-buy ${eq ? 'equipped' : ''}" type="button" ${!owned && player.amber < sk.cost ? 'disabled' : ''}>${eq ? 'ON' : (owned ? 'Equip' : `${sk.cost} 🟠`)}</button>`;
+      row.querySelector('button').addEventListener('click', () => {
+        if (eq) return;
+        if (!owned) { if (player.amber < sk.cost) return; player.amber -= sk.cost; player.unlockedSkins.push(sk.id); }
+        player.equippedSkin = sk.id; rebuildPlayerMesh(); AudioEngine.grow(); saveCurrentSession(false); openMenu('evolve');
+      });
+      list.appendChild(row);
+    }
+  }
+
+  function renderCodexPanel() {
+    document.getElementById('statKills').textContent = String(player.kills);
+    document.getElementById('statWeight').textContent = `${getPlayerWeight().toLocaleString()} kg`;
+    document.getElementById('statShrines').textContent = `${player.unlockedShrines.length} / 5`;
+    document.getElementById('statDays').textContent = String(world.dayCount);
+    const list = document.getElementById('codexAchList'); list.innerHTML = '';
+    for (const sp of DINO_SPECIES) {
+      const seen = player.codex.includes(sp.kind);
+      const canBeat = getPlayerWeight() >= sp.weight * 0.75;
+      const row = document.createElement('div'); row.className = 'perk-item';
+      row.innerHTML = `<div class="perk-info"><h4>${seen ? sp.name : '??? Unknown'} <span style="color:var(--amber-glow);font-size:11px;">${sp.weight.toLocaleString()} kg</span></h4><p>HP: ${sp.hp} • Bite: ${sp.dmg} • ${canBeat ? '✅ You can hunt & kill!' : '⚠️ Grow heavier first!'}</p></div>`;
+      list.appendChild(row);
+    }
+  }
+
+  /* =========================================================================
+     12. AUTH & CONTROLS WIRING
+     ========================================================================= */
+  const authOverlay = document.getElementById('authOverlay'), hudEl = document.getElementById('hud');
+  const authMsg = document.getElementById('authMsg'), vaultMsg = document.getElementById('vaultMsg');
+  let pendingNewId = generateUniqueId(), selectedSpecies = 'raptor';
+
+  function showAuthMsg(t, type = 'error') { authMsg.textContent = t; authMsg.className = `msg-box show ${type}`; }
+  function clearAuthMsg() { authMsg.className = 'msg-box'; }
+
+  function refreshSavedProfilesList() {
+    const entries = Object.values(readVault()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const list = document.getElementById('savedProfilesList'), wrap = document.getElementById('savedProfilesWrap');
+    list.innerHTML = ''; if (!entries.length) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block';
+    for (const rec of entries) {
+      const chip = document.createElement('div'); chip.className = 'profile-chip';
+      chip.innerHTML = `<div><strong>${escapeHtml(rec.previewName || 'Dino')}</strong> <span style="color:var(--amber-glow);font-family:monospace;">${escapeHtml(rec.id)}</span></div><span style="color:var(--emerald);font-weight:700;">${escapeHtml(rec.previewStage || 'Hatchling')} (${rec.previewGrowth || 0}%) 🔒</span>`;
+      chip.addEventListener('click', () => { document.getElementById('loginIdInput').value = rec.id; document.getElementById('loginPinInput').focus(); });
+      list.appendChild(chip);
+    }
+  }
+  function setAuthTab(tab) {
+    clearAuthMsg();
+    document.getElementById('tabNewBtn').classList.toggle('active', tab === 'new');
+    document.getElementById('tabLoginBtn').classList.toggle('active', tab === 'login');
+    document.getElementById('tabImportBtn').classList.toggle('active', tab === 'import');
+    document.getElementById('panelNew').classList.toggle('hidden', tab !== 'new');
+    document.getElementById('panelLogin').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('panelImport').classList.toggle('hidden', tab !== 'import');
+    if (tab === 'login') refreshSavedProfilesList();
+  }
+  document.getElementById('tabNewBtn').addEventListener('click', () => setAuthTab('new'));
+  document.getElementById('tabLoginBtn').addEventListener('click', () => setAuthTab('login'));
+  document.getElementById('tabImportBtn').addEventListener('click', () => setAuthTab('import'));
+  document.getElementById('generatedIdText').textContent = pendingNewId;
+  document.getElementById('regenIdBtn').addEventListener('click', () => { pendingNewId = generateUniqueId(); document.getElementById('generatedIdText').textContent = pendingNewId; });
+  document.getElementById('copyNewIdBtn').addEventListener('click', () => { copyTextSafe(pendingNewId); showAuthMsg(`ID ${pendingNewId} copied!`, 'success'); });
+  document.querySelectorAll('#speciesPicker .species-card').forEach(c => c.addEventListener('click', () => { document.querySelectorAll('#speciesPicker .species-card').forEach(x => x.classList.remove('selected')); c.classList.add('selected'); selectedSpecies = c.dataset.species; }));
+
+  document.getElementById('createStartBtn').addEventListener('click', async () => {
+    AudioEngine.init(); clearAuthMsg();
+    const name = (document.getElementById('newDinoName').value || 'Rexy').trim().slice(0, 16);
+    const pin = (document.getElementById('newPinInput').value || '').trim();
+    if (pin.length < 4) { showAuthMsg('Kam se kam 4 digits/chars ka secret PIN daalo!'); return; }
+    if (readVault()[pendingNewId]) { pendingNewId = generateUniqueId(); document.getElementById('generatedIdText').textContent = pendingNewId; }
+    const salt = randomToken(12), pinHash = await hashPin(pendingNewId, pin, salt);
+    activeSession = { id: pendingNewId, salt, pinHash };
+    applyPlayerState({ name, species: selectedSpecies, x: 0, z: 0, growth: 0, amber: 0, kills: 0, dayCount: 1, timeOfDay: 0.30 });
+    buildPrehistoricWorld(); saveCurrentSession(false); enterWorld();
+    showTip('🦷 SPACE / Bite se chhote Compys ka shikaar karo aur fresh meat khaakar bade bano!');
+  });
+
+  document.getElementById('loginStartBtn').addEventListener('click', async () => {
+    AudioEngine.init(); clearAuthMsg();
+    if (Date.now() < pinLockUntil) { showAuthMsg(`Wait ${Math.ceil((pinLockUntil - Date.now()) / 1000)}s.`); return; }
+    const id = (document.getElementById('loginIdInput').value || '').trim().toUpperCase();
+    const pin = (document.getElementById('loginPinInput').value || '').trim();
+    const rec = readVault()[id]; if (!rec) { showAuthMsg(`ID "${id}" nahi mili.`); return; }
+    const checkHash = await hashPin(id, pin, rec.salt);
+    if (checkHash !== rec.pinHash) { failedPinCount++; if (failedPinCount >= 3) { pinLockUntil = Date.now() + 10000; failedPinCount = 0; } showAuthMsg('🔒 Access Denied! Galat PIN.'); return; }
+    failedPinCount = 0;
+    try {
+      const data = JSON.parse(xorCipher(decodeURIComponent(escape(atob(rec.payload))), checkHash));
+      activeSession = { id: rec.id, salt: rec.salt, pinHash: checkHash };
+      applyPlayerState(data); buildPrehistoricWorld(); enterWorld();
+      showTip(`Welcome back ${player.name} (${getPlayerWeight().toLocaleString()} kg)!`);
+    } catch (_) { showAuthMsg('Save decrypt error.'); }
+  });
+
+  document.getElementById('importStartBtn').addEventListener('click', async () => {
+    AudioEngine.init(); clearAuthMsg();
+    const raw = (document.getElementById('importCodeInput').value || '').trim(), pin = (document.getElementById('importPinInput').value || '').trim();
+    if (!raw.startsWith('DINOERA1:') || !pin) { showAuthMsg('Valid save code aur PIN daalo.'); return; }
+    try {
+      const pack = JSON.parse(atob(raw.slice(9))), ch = await hashPin(pack.id, pin, pack.salt);
+      if (ch !== pack.h) { showAuthMsg('🔒 PIN mismatch!'); return; }
+      const data = JSON.parse(xorCipher(decodeURIComponent(escape(atob(pack.p))), ch));
+      activeSession = { id: pack.id, salt: pack.salt, pinHash: ch };
+      applyPlayerState(data); buildPrehistoricWorld(); saveCurrentSession(false); enterWorld();
+    } catch (_) { showAuthMsg('Invalid save code.'); }
+  });
+
+  function tryLockLandscape() {
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
+  }
+  function enterWorld() {
+    tryLockLandscape();
+    authOverlay.classList.add('hidden'); document.getElementById('deathOverlay').classList.add('hidden');
+    hudEl.classList.add('active'); gameRunning = true; paused = false; photoMode = false; updateHud();
+    if (rafId) cancelAnimationFrame(rafId); lastFrame = performance.now(); rafId = requestAnimationFrame(gameLoop);
+  }
+
+  // Unified Menu Buttons
+  document.getElementById('btnMenu').addEventListener('click', () => openMenu(currentMenuTab));
+  document.getElementById('closeMenuBtn').addEventListener('click', closeMenu);
+  document.getElementById('mTabMap').addEventListener('click', () => switchMenuTab('map'));
+  document.getElementById('mTabEvolve').addEventListener('click', () => switchMenuTab('evolve'));
+  document.getElementById('mTabPack').addEventListener('click', () => switchMenuTab('pack'));
+  document.getElementById('mTabCodex').addEventListener('click', () => switchMenuTab('codex'));
+  document.getElementById('mTabSave').addEventListener('click', () => switchMenuTab('save'));
+
+  function buildOrHatchNest() {
+    if (!gameRunning || player.dead) return;
+    if (isInWater(player.x, player.z, 4)) { showTip('🪺 Dry land par Nest banao!'); return; }
+    if (player.nest && Math.hypot(player.x - player.nest.x, player.z - player.nest.z) < 18) {
+      if (world.packBuddies.length >= 3) { showTip('🐾 Pack full (3/3)! Home Nest me rehkar HP heal hoti hai.'); return; }
+      if (player.amber < 2) { showTip('🥚 Baby hatch karne ke liye 2 🟠 Amber chahiye!'); return; }
+      player.amber -= 2; spawnPackBuddy(); addGrowth(4.0); AudioEngine.grow(); saveCurrentSession(false); closeMenu();
+      showTip('🐣 Baby Dino Hatched & joined your Pack!'); return;
+    }
+    if (world.nestMesh && worldGroup) worldGroup.remove(world.nestMesh);
+    player.nest = { x: Math.round(player.x), z: Math.round(player.z) };
+    world.nestMesh = createHomeNestMesh(player.nest.x, player.nest.z); if (worldGroup) worldGroup.add(world.nestMesh);
+    AudioEngine.shrine(); saveCurrentSession(false); closeMenu();
+    showTip('🪺 Home Nest built! Fast-Travel point unlocked in ☰ Menu → Map (2 🟠 se Baby hatch karo)!');
+  }
+  document.getElementById('menuBuildNestBtn').addEventListener('click', buildOrHatchNest);
+  document.getElementById('btnQuickNest').addEventListener('click', () => { AudioEngine.init(); buildOrHatchNest(); });
+  document.getElementById('contextActionBtn').addEventListener('click', () => { AudioEngine.init(); performInteract(); });
+
+  function togglePhotoMode() {
+    if (!gameRunning || player.dead) return;
+    photoMode = !photoMode; paused = photoMode;
+    document.getElementById('menuOverlay').classList.add('hidden');
+    hudEl.classList.toggle('active', !photoMode);
+    document.getElementById('photoModeExit').classList.toggle('hidden', !photoMode);
+  }
+  document.getElementById('menuPhotoBtn').addEventListener('click', togglePhotoMode);
+  document.getElementById('photoModeExit').addEventListener('click', togglePhotoMode);
+
+  document.getElementById('copyVaultIdBtn').addEventListener('click', () => { if (activeSession) { copyTextSafe(activeSession.id); vaultMsg.textContent = `ID ${activeSession.id} copied!`; vaultMsg.className = 'msg-box show success'; } });
+  document.getElementById('manualSaveBtn').addEventListener('click', () => { saveCurrentSession(false); vaultMsg.textContent = '💾 Game progress securely saved!'; vaultMsg.className = 'msg-box show success'; });
+  document.getElementById('exportCodeBtn').addEventListener('click', () => { copyTextSafe(generateExportCode()); vaultMsg.textContent = '📦 Encrypted Backup Code copied!'; vaultMsg.className = 'msg-box show success'; });
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    saveCurrentSession(false); gameRunning = false; paused = false; activeSession = null;
+    document.getElementById('menuOverlay').classList.add('hidden'); hudEl.classList.remove('active'); authOverlay.classList.remove('hidden'); setAuthTab('login');
+  });
+  document.getElementById('btnMute').addEventListener('click', () => { AudioEngine.init(); AudioEngine.muted = !AudioEngine.muted; document.getElementById('btnMute').textContent = AudioEngine.muted ? '🔇' : '🔊'; });
+
+  let pendingAdReward = null, adTimerId = null, lastAdAmberTime = 0;
+
+  function triggerRewardedAd(title, onReward) {
+    // 1. Auto-use CrazyGames SDK if hosted on CrazyGames
+    if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad) {
+      try {
+        window.CrazyGames.SDK.ad.requestAd('rewarded', {
+          adFinished: () => onReward(),
+          adError: () => onReward()
+        });
+        return;
+      } catch (_) {}
+    }
+    // 2. Auto-use Poki SDK if hosted on Poki
+    if (window.PokiSDK && window.PokiSDK.rewardedBreak) {
+      try { window.PokiSDK.rewardedBreak().then(ok => { if (ok) onReward(); }); return; } catch (_) {}
+    }
+    // 3. Optional Direct Ad Link (Adsterra / Monetag) if configured for GitHub Pages
+    if (MONETIZATION_CONFIG.directAdUrl) {
+      try { window.open(MONETIZATION_CONFIG.directAdUrl, '_blank', 'noopener'); } catch (_) {}
+    }
+    // 4. Built-in 3-second Rewarded Ad Preview Modal
+    pendingAdReward = onReward;
+    const ov = document.getElementById('adOverlay');
+    const cd = document.getElementById('adCountdown');
+    const btn = document.getElementById('adClaimBtn');
+    document.getElementById('adTitle').textContent = title;
+    btn.classList.add('hidden');
+    let sec = 3; cd.textContent = String(sec);
+    ov.classList.remove('hidden');
+    if (adTimerId) clearInterval(adTimerId);
+    adTimerId = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        clearInterval(adTimerId); adTimerId = null;
+        cd.textContent = '✅ Ready!';
+        btn.classList.remove('hidden');
+      } else cd.textContent = String(sec);
+    }, 1000);
+  }
+
+  document.getElementById('adClaimBtn').addEventListener('click', () => {
+    document.getElementById('adOverlay').classList.add('hidden');
+    if (pendingAdReward) { const fn = pendingAdReward; pendingAdReward = null; fn(); }
+  });
+
+  function shareScoreViral() {
+    const w = getPlayerWeight().toLocaleString();
+    const link = MONETIZATION_CONFIG.gamePublicUrl || (window.location.href.startsWith('http') ? window.location.href : '');
+    const text = `🦖 Maine DINO ERA: APEX me ${w} kg (${STAGES[player.stageIdx].name}) bankar ${player.kills} dinosaurs maare! Kya tum 8,500 kg Alpha T-Rex ko hara sakte ho? ${link}`.trim();
+    if (navigator.share) {
+      navigator.share({ title: 'DINO ERA: APEX', text }).catch(() => { copyTextSafe(text); showTip('📲 Challenge message copied! Paste on WhatsApp / Reels!'); });
+    } else {
+      copyTextSafe(text);
+      showTip('📲 Challenge message copied! Paste on WhatsApp / Instagram!');
+    }
+  }
+
+  document.getElementById('adReviveBtn').addEventListener('click', () => {
+    AudioEngine.init();
+    triggerRewardedAd('Reviving at 100% Weight & Full HP...', () => {
+      player.dead = false; recomputePlayerCaps();
+      player.hp = player.maxHp; player.hunger = 100; player.thirst = 100; player.stamina = 100;
+      player.invulnTimer = 4.0;
+      for (const d of world.dinos) { if (!d.dead && Math.hypot(d.x - player.x, d.z - player.z) < 40) { d.state = 'wander'; d.coolDown = 8; } }
+      saveCurrentSession(false); document.getElementById('deathOverlay').classList.add('hidden'); paused = false;
+      showTip('✨ Revived at 100% Weight & Full HP!');
+    });
+  });
+
+  document.getElementById('adAmberBtn').addEventListener('click', () => {
+    AudioEngine.init();
+    const now = Date.now();
+    if (now - lastAdAmberTime < 60000) {
+      showTip(`⏳ Next Free Amber Ad ready in ${Math.ceil((60000 - (now - lastAdAmberTime)) / 1000)}s`);
+      return;
+    }
+    triggerRewardedAd('Claiming +3 Golden Amber...', () => {
+      lastAdAmberTime = Date.now();
+      player.amber += 3; AudioEngine.grow(); saveCurrentSession(false);
+      openMenu('evolve'); showTip('🟠 +3 Free Golden Amber claimed!');
+    });
+  });
+
+  document.getElementById('deathShareBtn').addEventListener('click', shareScoreViral);
+  document.getElementById('menuShareBtn').addEventListener('click', shareScoreViral);
+
+  document.getElementById('respawnBtn').addEventListener('click', () => {
+    player.dead = false; player.growth = Math.max(0, player.growth * 0.8);
+    player.stageIdx = getStage(player.growth); recomputePlayerCaps();
+    player.hp = player.maxHp; player.hunger = 95; player.thirst = 95; player.stamina = 100;
+    player.x = player.nest ? player.nest.x : 0; player.z = player.nest ? player.nest.z : 0; player.invulnTimer = 3.5;
+    saveCurrentSession(false); document.getElementById('deathOverlay').classList.add('hidden'); paused = false;
+  });
+
+  // Gameplay Input
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(); keys[k] = true;
+    if (!gameRunning || player.dead) return;
+    if (k === 'escape') { document.getElementById('menuOverlay').classList.contains('hidden') ? openMenu() : closeMenu(); return; }
+    if (k === 'm') { document.getElementById('menuOverlay').classList.contains('hidden') ? openMenu('map') : closeMenu(); return; }
+    if (k === 'p') { togglePhotoMode(); return; }
+    if (k === 'n') { buildOrHatchNest(); return; }
+    if (paused) return;
+    AudioEngine.init();
+    if (k === ' ') { e.preventDefault(); performBite(); }
+    if (k === 'f') performHeavySlam();
+    if (k === 'q') performRoar();
+    if (k === 'e') performInteract();
+    if (k === 'h') toggleHideOrDive();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  canvas.addEventListener('pointerdown', e => { if (!gameRunning) return; camOrbit.dragging = true; camOrbit.pointerId = e.pointerId; camOrbit.lastX = e.clientX; camOrbit.lastY = e.clientY; });
+  window.addEventListener('pointermove', e => {
+    if (!camOrbit.dragging || e.pointerId !== camOrbit.pointerId) return;
+    const dx = e.clientX - camOrbit.lastX, dy = e.clientY - camOrbit.lastY;
+    camOrbit.lastX = e.clientX; camOrbit.lastY = e.clientY;
+    camOrbit.yaw -= dx * 0.0065; camOrbit.pitch = Math.max(0.14, Math.min(1.05, camOrbit.pitch + dy * 0.005));
+  });
+  window.addEventListener('pointerup', e => { if (e.pointerId === camOrbit.pointerId) { camOrbit.dragging = false; camOrbit.pointerId = null; } });
+
+  const joyZone = document.getElementById('joystickZone'), joyKnob = document.getElementById('joystickKnob');
+  function updateJoystick(cx0, cy0) {
+    const rect = joyZone.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    let dx = cx0 - cx, dy = cy0 - cy, maxR = rect.width * 0.38, d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    joy.dx = dx / maxR; joy.dy = dy / maxR;
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  }
+  joyZone.addEventListener('pointerdown', e => { AudioEngine.init(); e.stopPropagation(); joy.active = true; joy.id = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoystick(e.clientX, e.clientY); });
+  joyZone.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) updateJoystick(e.clientX, e.clientY); });
+  function releaseJoystick() { joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0; joyKnob.style.transform = 'translate(-50%, -50%)'; }
+  joyZone.addEventListener('pointerup', releaseJoystick); joyZone.addEventListener('pointercancel', releaseJoystick);
+
+  const btnSprint = document.getElementById('btnSprint');
+  btnSprint.addEventListener('pointerdown', e => { e.stopPropagation(); AudioEngine.init(); btnState.sprint = true; btnSprint.classList.add('pressed'); });
+  btnSprint.addEventListener('pointerup', () => { btnState.sprint = false; btnSprint.classList.remove('pressed'); });
+  btnSprint.addEventListener('pointerleave', () => { btnState.sprint = false; btnSprint.classList.remove('pressed'); });
+
+  const btnHide = document.getElementById('btnHide');
+  btnHide.addEventListener('click', () => { AudioEngine.init(); toggleHideOrDive(); });
+  document.getElementById('btnBite').addEventListener('click', () => { AudioEngine.init(); performBite(); });
+  document.getElementById('btnHeavy').addEventListener('click', () => { AudioEngine.init(); performHeavySlam(); });
+
+  function toggleHideOrDive() {
+    if (!gameRunning || paused || player.dead) return;
+    if (player.swimming) { player.diving = !player.diving; btnHide.classList.toggle('safe-active', player.diving); }
+    else { player.hiding = !player.hiding; btnHide.classList.toggle('safe-active', player.hiding); }
+  }
+
+  /* =========================================================================
+     13. LIVING ECOSYSTEM SIMULATION LOOP
+     ========================================================================= */
+  function updateSimulation(dt) {
+    world.timeOfDay += dt / 220;
+    if (world.timeOfDay >= 1) { world.timeOfDay -= 1; world.dayCount++; saveCurrentSession(false); }
+
+    // Weather (Clear, Storm, Fog, Earthquake opening New Secret Crystal Caves!)
+    world.weatherTimer -= dt;
+    if (world.weatherTimer <= 0) {
+      const r = Math.random();
+      if (r < 0.35) { world.weather = 'clear'; world.weatherTimer = 38; }
+      else if (r < 0.60) { world.weather = 'storm'; world.weatherTimer = 24; showTip('⛈️ Prehistoric Thunderstorm rolled in!'); }
+      else if (r < 0.80) { world.weather = 'fog'; world.weatherTimer = 22; showTip('🌫️ Dense Jungle Fog — predators have reduced vision!'); }
+      else {
+        world.weather = 'quake'; world.weatherTimer = 14; world.screenShake = 1.1; AudioEngine.thunder();
+        const qa = Math.random() * Math.PI * 2;
+        const cx = Math.max(-ISLAND_RADIUS + 140, Math.min(ISLAND_RADIUS - 140, player.x + Math.cos(qa) * 48));
+        const cz = Math.max(-ISLAND_RADIUS + 140, Math.min(ISLAND_RADIUS - 140, player.z + Math.sin(qa) * 48));
+        if (!isInWater(cx, cz, 8)) {
+          world.caves.push({ x: cx, z: cz, r: 10.5, secret: true });
+          if (worldGroup) worldGroup.add(createSecretCrystalCave(cx, cz, 10.5));
+          for (let k = 0; k < 3; k++) {
+            const amx = cx + (k - 1) * 5, amz = cz + 11;
+            const amMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.8, roughness: 0.2 }));
+            amMesh.position.set(amx, getTerrainHeight(amx, amz) + 1.9, amz);
+            if (worldGroup) worldGroup.add(amMesh);
+            world.ambers.push({ x: amx, z: amz, pulse: k, mesh: amMesh });
+          }
+          showTip('🌋 EARTHQUAKE! A NEW Secret Crystal Cave with 3 Golden Amber cracked open nearby!');
+        } else {
+          showTip('🌋 EARTHQUAKE! Ground trembled across the island!');
+        }
+      }
+    }
+    if (rainPoints) {
+      rainPoints.material.opacity = world.weather === 'storm' ? 0.6 : 0;
+      if (world.weather === 'storm') {
+        rainPoints.position.set(player.x, 0, player.z);
+        const rp = rainPoints.geometry.attributes.position;
+        for (let i = 0; i < rp.count; i++) { let y = rp.getY(i) - dt * 52; if (y < 0) y = 60; rp.setY(i, y); }
+        rp.needsUpdate = true;
+        world.lightningCd -= dt;
+        if (world.lightningCd <= 0) { world.lightningCd = 7 + Math.random() * 8; const lf = document.getElementById('lightningFlash'); lf.style.opacity = '0.75'; setTimeout(() => { lf.style.opacity = '0'; }, 110); AudioEngine.thunder(); }
+      }
+    }
+
+    for (const c of clouds) { c.position.x += dt * 3; if (c.position.x > 850) c.position.x = -850; }
+    for (const sm of world.smokePuffs) { sm.offset = (sm.offset + dt * 0.11) % 1; sm.mesh.position.set(sm.baseX + Math.sin(sm.offset * 6) * 8, sm.baseY + sm.offset * 85, sm.baseZ + Math.cos(sm.offset * 6) * 8); }
+
+    if (world.screenShake > 0) world.screenShake = Math.max(0, world.screenShake - dt * 2.8);
+    if (player.biteCd > 0) player.biteCd = Math.max(0, player.biteCd - dt);
+    if (player.biteAnim > 0) player.biteAnim = Math.max(0, player.biteAnim - dt);
+    if (player.heavyCd > 0) player.heavyCd = Math.max(0, player.heavyCd - dt);
+    if (player.roarCd > 0) player.roarCd = Math.max(0, player.roarCd - dt);
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    if (player.hurtFlash > 0) { player.hurtFlash = Math.max(0, player.hurtFlash - dt * 2.4); document.getElementById('hurtOverlay').style.opacity = String(player.hurtFlash); }
+
+    // Movement
+    let fwd = 0, strafe = 0;
+    if (keys['w'] || keys['arrowup']) fwd += 1; if (keys['s'] || keys['arrowdown']) fwd -= 1;
+    if (keys['a'] || keys['arrowleft']) strafe -= 1; if (keys['d'] || keys['arrowright']) strafe += 1;
+    if (joy.active && (Math.abs(joy.dx) > 0.08 || Math.abs(joy.dy) > 0.08)) { strafe = joy.dx; fwd = -joy.dy; }
+    const mag = Math.hypot(fwd, strafe); if (mag > 1) { fwd /= mag; strafe /= mag; }
+    const sinY = Math.sin(camOrbit.yaw), cosY = Math.cos(camOrbit.yaw);
+    const wx = -sinY * fwd + cosY * strafe, wz = -cosY * fwd - sinY * strafe;
+
+    const st = STAGES[player.stageIdx], sp = SPECIES_CONFIG[player.species] || SPECIES_CONFIG.raptor;
+    const sprinting = (keys['shift'] || btnState.sprint) && mag > 0.1 && player.stamina > 4;
+    if (sprinting && player.hiding) { player.hiding = false; btnHide.classList.remove('safe-active'); }
+
+    player.swimming = isInWater(player.x, player.z, -2);
+    if (!player.swimming && player.diving) { player.diving = false; btnHide.classList.remove('safe-active'); }
+    document.getElementById('hideLabel').textContent = player.swimming ? (player.diving ? 'Up' : 'Dive') : 'Hide';
+    if (player.diving) { player.oxygen = Math.max(0, player.oxygen - dt * 11); if (player.oxygen <= 0) { player.diving = false; btnHide.classList.remove('safe-active'); } }
+    else player.oxygen = Math.min(100, player.oxygen + dt * 28);
+
+    const targetFov = sprinting ? 65 : 58;
+    if (camera && Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7); camera.updateProjectionMatrix(); }
+
+    let moveSpeed = st.speed * sp.speedMult * (1 + (player.perks.legs || 0) * 0.08);
+    if (sprinting) { moveSpeed *= 1.48; player.stamina = Math.max(0, player.stamina - dt * 15); }
+    else player.stamina = Math.min(100, player.stamina + dt * (mag > 0.1 ? 14 : 26));
+    if (player.hiding) moveSpeed *= 0.48;
+    if (player.swimming) moveSpeed *= 0.82;
+
+    if (mag > 0.05) {
+      let nx = player.x + wx * moveSpeed * dt, nz = player.z + wz * moveSpeed * dt;
+      const de = Math.hypot(nx, nz); if (de > ISLAND_RADIUS - 30) { nx = (nx / de) * (ISLAND_RADIUS - 30); nz = (nz / de) * (ISLAND_RADIUS - 30); }
+      player.x = nx; player.z = nz;
+      const ta = Math.atan2(wx, wz); let diff = ta - player.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      player.angle += diff * Math.min(1, dt * 12); player.walkPhase += dt * (sprinting ? 14 : 9);
+    }
+
+    // Biome & Shrines
+    const bInfo = getBiomeInfo(player.x, player.z);
+    if (bInfo.id !== world.lastBiomeId) { world.lastBiomeId = bInfo.id; showTip(`Entered ${bInfo.name}`); if (!player.visitedBiomes.includes(bInfo.id)) player.visitedBiomes.push(bInfo.id); }
+    const wIcon = world.weather === 'storm' ? '⛈️' : (world.weather === 'fog' ? '🌫️' : (world.timeOfDay > 0.25 && world.timeOfDay < 0.78 ? '☀️' : '🌙'));
+    document.getElementById('hudEnv').textContent = `${bInfo.short} • ${wIcon}`;
+
+    for (const s of world.shrines) {
+      s.mesh.userData.crystal.rotation.y += dt * 1.8;
+      if (!player.unlockedShrines.includes(s.id) && Math.hypot(player.x - s.x, player.z - s.z) < 14) {
+        player.unlockedShrines.push(s.id); s.mesh.userData.crystal.material.color.setHex(0x22d3ee);
+        AudioEngine.shrine(); showTip(`⛩️ ${s.name} Activated! Fast-Travel unlocked in ☰ Menu → Map!`); saveCurrentSession(false);
+      }
+    }
+
+    // Caves, Ferns & Home Nest
+    player.inCave = false;
+    if (st.canCave) for (const c of world.caves) if (Math.hypot(player.x - c.x, player.z - c.z) < c.r + 2) { player.inCave = true; player.hp = Math.min(player.maxHp, player.hp + dt * 14); break; }
+    let inFern = false; for (const f of world.ferns) if (Math.hypot(player.x - f.x, player.z - f.z) < f.r) { inFern = true; break; }
+    const inNest = player.nest && Math.hypot(player.x - player.nest.x, player.z - player.nest.z) < 11;
+    if (inNest) player.hp = Math.min(player.maxHp, player.hp + dt * 16);
+    player.inCover = player.inCave || player.diving || (inFern && (player.hiding || mag < 0.15));
+
+    // Auto-eat Fresh Meat Carcasses, Berries & Amber
+    for (let i = world.meats.length - 1; i >= 0; i--) {
+      const m = world.meats[i]; m.life -= dt;
+      if (Math.hypot(m.x - player.x, m.z - player.z) < 5.5 + getPlayerScale() * 1.8) {
+        if (worldGroup && m.mesh) worldGroup.remove(m.mesh);
+        world.meats.splice(i, 1);
+        player.hunger = Math.min(100, player.hunger + m.nutrition);
+        player.hp = Math.min(player.maxHp, player.hp + 16);
+        addGrowth(m.growthGain); AudioEngine.eat();
+        spawnFloatingNumber(new THREE.Vector3(m.x, getTerrainHeight(m.x, m.z) + 2, m.z), `+MEAT!`, '#4ade80');
+      } else if (m.life <= 0) { if (worldGroup && m.mesh) worldGroup.remove(m.mesh); world.meats.splice(i, 1); }
+    }
+    for (let i = world.berries.length - 1; i >= 0; i--) {
+      const b = world.berries[i];
+      if (player.hunger < 96 && Math.hypot(b.x - player.x, b.z - player.z) < 4.5 + getPlayerScale()) {
+        if (worldGroup && b.mesh) worldGroup.remove(b.mesh);
+        world.berries.splice(i, 1);
+        player.hunger = Math.min(100, player.hunger + 16); addGrowth(0.45); AudioEngine.eat();
+      }
+    }
+    for (let i = world.ambers.length - 1; i >= 0; i--) {
+      const am = world.ambers[i]; am.pulse += dt * 2.5;
+      if (am.mesh) am.mesh.rotation.y = am.pulse;
+      if (Math.hypot(am.x - player.x, am.z - player.z) < 5.5 + getPlayerScale() * 1.5) {
+        if (worldGroup && am.mesh) worldGroup.remove(am.mesh); world.ambers.splice(i, 1);
+        player.amber++; AudioEngine.eat(); showTip('🟠 Golden Amber (+1) — Spend in ☰ Menu → Evolve!'); spawnAmber();
+      }
+    }
+
+    // Pack Buddies fight alongside you!
+    for (let i = 0; i < world.packBuddies.length; i++) {
+      const b = world.packBuddies[i]; if (b.biteCd > 0) b.biteCd -= dt;
+      const offA = player.angle + Math.PI + (i - 1) * 0.85;
+      let tx = player.x + Math.sin(offA) * 9, tz = player.z + Math.cos(offA) * 9;
+      const tgt = world.activeTarget && !world.activeTarget.dead ? world.activeTarget : null;
+      if (tgt && Math.hypot(tgt.x - player.x, tgt.z - player.z) < 55) {
+        tx = tgt.x; tz = tgt.z;
+        if (Math.hypot(b.x - tgt.x, b.z - tgt.z) < tgt.r + 4 && b.biteCd <= 0) {
+          b.biteCd = 1.4; damageDino(tgt, Math.max(12, Math.round(getPlayerBiteDmg() * 0.35)), true);
+        }
+      }
+      const d = Math.hypot(tx - b.x, tz - b.z);
+      if (d > 2.4) { const a = Math.atan2(tx - b.x, tz - b.z); b.angle = a; b.x += Math.sin(a) * Math.min(34, d * 2.5) * dt; b.z += Math.cos(a) * Math.min(34, d * 2.5) * dt; b.walkPhase += dt * 11; }
+      b.mesh.position.set(b.x, Math.max(-1.6, getTerrainHeight(b.x, b.z)), b.z); b.mesh.rotation.y = b.angle; animateDino(b.mesh, b.walkPhase, d > 2.4, b.biteCd > 1.1);
+    }
+
+    // Player Mesh
+    if (player.mesh) {
+      const sc = getPlayerScale();
+      player.mesh.scale.set(sc, sc * (player.hiding ? 0.66 : 1), sc);
+      let py = getTerrainHeight(player.x, player.z);
+      if (player.swimming) py = player.diving ? -3.4 : -1.5 + Math.sin(performance.now() * 0.005) * 0.25;
+      player.mesh.position.set(player.x, py, player.z); player.mesh.rotation.y = player.angle;
+      animateDino(player.mesh, player.walkPhase, mag > 0.05 || player.swimming, player.biteAnim > 0);
+    }
+
+    // LIVING FOOD-CHAIN AI (Dinos react to YOUR Weight AND hunt each other!)
+    const myWeight = getPlayerWeight();
+    const fogMult = world.weather === 'fog' ? 0.6 : 1.0;
+
+    for (const d of world.dinos) {
+      if (d.dead) continue;
+      if (d.hitFlash > 0) {
+        d.hitFlash -= dt;
+        if (d.hitFlash <= 0 && d.mesh.userData.matBody) d.mesh.userData.matBody.color.setHex(d.mesh.userData.origColor);
+      }
+      if (d.attackCd > 0) d.attackCd -= dt;
+      if (d.coolDown > 0) d.coolDown -= dt;
+      d.walkPhase += dt * (d.state === 'wander' ? 5 : 11);
+
+      const distP = Math.hypot(player.x - d.x, player.z - d.z);
+      if (distP < 50 && !player.codex.includes(d.kind)) player.codex.push(d.kind);
+
+      if (d.state === 'stunned') {
+        d.stateTimer -= dt; if (d.stateTimer <= 0) d.state = 'wander';
+      } else if (d.state === 'flee') {
+        d.stateTimer -= dt;
+        const away = Math.atan2(d.x - player.x, d.z - player.z); d.angle = away;
+        d.x += Math.sin(away) * d.runSpeed * dt; d.z += Math.cos(away) * d.runSpeed * dt;
+        if (d.stateTimer <= 0) d.state = 'wander';
+      } else if (d.state === 'fight_player') {
+        d.chaseTimer -= dt * (player.inCover ? 3.8 : 1.0);
+        if (d.chaseTimer <= 0 || distP > 52 || player.inCave || player.diving) {
+          d.state = 'wander'; d.coolDown = 10.5; d.angle += Math.PI;
+        } else {
+          const toP = Math.atan2(player.x - d.x, player.z - d.z); d.angle = toP;
+          d.x += Math.sin(toP) * d.runSpeed * dt; d.z += Math.cos(toP) * d.runSpeed * dt;
+          if (distP < d.r + getPlayerScale() * 2.0 && d.attackCd <= 0 && player.invulnTimer <= 0) {
+            d.attackCd = 1.45; player.invulnTimer = 0.85;
+            player.hp -= d.dmg; player.hurtFlash = 0.85; world.screenShake = 0.55; AudioEngine.hurt();
+            spawnFloatingNumber(new THREE.Vector3(player.x, getTerrainHeight(player.x, player.z) + 3 * getPlayerScale(), player.z), `-${d.dmg}`, '#ef4444');
+            if (player.hp <= 0) triggerDeath(`Killed by ${d.name} (${d.weight.toLocaleString()} kg)!`);
+          }
+        }
+      } else {
+        // Food-Chain Decision when seeing Player!
+        const stealth = (player.inCover ? 0.2 : (player.hiding ? 0.5 : 1.0)) * fogMult / sp.stealthMult;
+        if (distP < 32 * stealth && d.coolDown <= 0 && !player.inCave && !player.diving) {
+          if (d.role === 'prey' || (d.role === 'carnivore' && !d.isAlpha && myWeight > d.weight * 1.35)) {
+            d.state = 'flee'; d.stateTimer = 4.0;
+          } else if (d.role === 'carnivore' && d.weight > myWeight * 0.85) {
+            d.state = 'fight_player'; d.chaseTimer = 4.5;
+          }
+        }
+        // Living Ecosystem: Carnivores also hunt nearby smaller AI prey!
+        if (d.state === 'wander' && d.role === 'carnivore' && d.attackCd <= 0) {
+          for (const other of world.dinos) {
+            if (other !== d && !other.dead && other.weight < d.weight * 0.45 && Math.hypot(other.x - d.x, other.z - d.z) < 28) {
+              const a = Math.atan2(other.x - d.x, other.z - d.z); d.angle = a;
+              d.x += Math.sin(a) * d.runSpeed * 0.8 * dt; d.z += Math.cos(a) * d.runSpeed * 0.8 * dt;
+              if (Math.hypot(other.x - d.x, other.z - d.z) < d.r + other.r + 2) {
+                d.attackCd = 2.0; damageDino(other, d.dmg, false);
+              }
+              break;
+            }
+          }
+        }
+        d.wanderTimer -= dt;
+        if (d.wanderTimer <= 0) { d.angle += (Math.random() - 0.5) * 1.8; d.wanderTimer = 2.5 + Math.random() * 4.5; }
+        d.x += Math.sin(d.angle) * d.speed * dt; d.z += Math.cos(d.angle) * d.speed * dt;
+        if (Math.hypot(d.x, d.z) > ISLAND_RADIUS - 120) d.angle += Math.PI;
+      }
+
+      const isNear = distP < 260;
+      d.mesh.visible = isNear;
+      if (isNear) {
+        d.mesh.position.set(d.x, getTerrainHeight(d.x, d.z), d.z);
+        d.mesh.rotation.y = d.angle;
+        if (distP < 150) animateDino(d.mesh, d.walkPhase, d.state !== 'stunned', d.state === 'fight_player');
+      }
+    }
+
+    // Target Combat Bar visibility
+    if (world.targetTimer > 0) world.targetTimer -= dt;
+    const tb = document.getElementById('targetBar');
+    if (world.activeTarget && !world.activeTarget.dead && world.targetTimer > 0) {
+      tb.classList.add('show');
+      document.getElementById('targetName').textContent = `${world.activeTarget.name} (${world.activeTarget.weight.toLocaleString()} kg)`;
+      document.getElementById('targetHpTxt').textContent = `${Math.max(0, Math.ceil(world.activeTarget.hp))} / ${world.activeTarget.maxHp}`;
+      document.getElementById('targetHpFill').style.width = `${Math.max(0, (world.activeTarget.hp / world.activeTarget.maxHp) * 100)}%`;
+    } else tb.classList.remove('show');
+
+    // Survival Vitals
+    player.hunger = Math.max(0, player.hunger - dt * 0.45);
+    player.thirst = Math.max(0, player.thirst - dt * 0.55);
+    if (player.hunger > 45 && player.thirst > 40 && player.hp < player.maxHp) player.hp = Math.min(player.maxHp, player.hp + dt * 2.2);
+    if (player.hunger <= 0 || player.thirst <= 0) { player.hp -= dt * 3; if (player.hp <= 0) triggerDeath(player.hunger <= 0 ? 'Starved in the Wild' : 'Dehydrated'); }
+
+    // Auto-Drink smoothly whenever near/in water!
+    const nearLake = isInWater(player.x, player.z, 14);
+    if (nearLake && player.thirst < 99) {
+      player.thirst = Math.min(100, player.thirst + dt * 28);
+      if (Math.random() < dt * 1.2) AudioEngine.drink();
+    }
+
+    // Context Action Pill (Only appears when next to Lake or Pink-Ring Recruit!)
+    const ctxBtn = document.getElementById('contextActionBtn');
+    const nearRecruit = world.recruits.some(r => Math.hypot(r.x - player.x, r.z - player.z) < 16);
+    if (nearRecruit && world.packBuddies.length < 3) {
+      ctxBtn.textContent = '🐾 Recruit Buddy (E)'; ctxBtn.classList.remove('hidden');
+    } else if (nearLake && player.thirst < 96) {
+      ctxBtn.textContent = '💧 Drinking Water... (E)'; ctxBtn.classList.remove('hidden');
+    } else {
+      ctxBtn.classList.add('hidden');
+    }
+
+    // Minimal Status Chip (Only when Hidden/Safe/Underwater/Drinking)
+    const sc = document.getElementById('statusChip');
+    if (player.diving) { sc.textContent = `🫧 Underwater (${Math.ceil(player.oxygen)}% O₂)`; sc.classList.add('show'); }
+    else if (nearLake && player.thirst < 98) { sc.textContent = '💧 Drinking Crystal Water...'; sc.classList.add('show'); }
+    else if (inNest) { sc.textContent = '🪺 Home Nest • Healing (Press N to Hatch Baby)'; sc.classList.add('show'); }
+    else if (player.inCave) { sc.textContent = '🪨 Safe Cave • Hidden & Healing'; sc.classList.add('show'); }
+    else if (player.inCover) { sc.textContent = '🌿 Hidden in Ferns'; sc.classList.add('show'); }
+    else sc.classList.remove('show');
+
+    // Distance-cull distant trees & ferns to keep mobile GPU cool!
+    world.cullTimer = (world.cullTimer || 0) - dt;
+    if (world.cullTimer <= 0) {
+      world.cullTimer = 0.45;
+      for (const t of world.trees) t.mesh.visible = Math.hypot(t.x - player.x, t.z - player.z) < 280;
+      for (const f of world.ferns) f.mesh.visible = Math.hypot(f.x - player.x, f.z - player.z) < 220;
+    }
+    world.autosaveTimer -= dt; if (world.autosaveTimer <= 0) { world.autosaveTimer = 15; saveCurrentSession(false); }
+  }
+
+  function animateDino(mesh, phase, moving, snapping) {
+    const ud = mesh.userData || {};
+    if (ud.legL && ud.legR) { const sw = moving ? Math.sin(phase) * 0.56 : 0; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; }
+    if (ud.tail1) ud.tail1.rotation.y = Math.sin(phase * 0.7) * 0.22;
+    if (ud.tail2) ud.tail2.rotation.y = Math.sin(phase * 0.7 - 0.7) * 0.25;
+    if (ud.tail3) ud.tail3.rotation.y = Math.sin(phase * 0.7 - 1.4) * 0.28;
+    if (ud.jaw) ud.jaw.rotation.x = snapping ? 0.45 : 0.04;
+  }
+
+  function triggerDeath(cause) {
+    if (player.dead) return;
+    player.dead = true; paused = true; saveCurrentSession(false);
+    document.getElementById('deathCause').textContent = cause;
+    document.getElementById('deathWeight').textContent = `${getPlayerWeight().toLocaleString()} kg`;
+    document.getElementById('deathKills').textContent = String(player.kills);
+    document.getElementById('deathOverlay').classList.remove('hidden');
+  }
+
+  function updateCameraAndSky() {
+    if (!threeReady) return;
+    const t = world.timeOfDay, sa = (t - 0.25) * Math.PI * 2, ns = Math.sin(sa);
+    sunLight.position.set(Math.cos(sa) * 280, Math.max(45, ns * 280), 140);
+    sunMesh.position.set(player.x + Math.cos(sa) * 650, ns * 520, player.z - 420);
+
+    if (world.weather === 'storm') {
+      skyMat.uniforms.topColor.value.setHex(0x1e293b); skyMat.uniforms.midColor.value.setHex(0x334155); skyMat.uniforms.horizonColor.value.setHex(0x475569);
+      scene.fog.color.setHex(0x475569); scene.fog.near = 90; scene.fog.far = 360; sunLight.intensity = 0.55; hemiLight.intensity = 0.75;
+    } else if (world.weather === 'fog') {
+      skyMat.uniforms.topColor.value.setHex(0x7ca39c); skyMat.uniforms.midColor.value.setHex(0xa8ccc4); skyMat.uniforms.horizonColor.value.setHex(0xd6ebe6);
+      scene.fog.color.setHex(0xcbe3dd); scene.fog.near = 35; scene.fog.far = 190; sunLight.intensity = 0.75; hemiLight.intensity = 0.95;
+    } else if (ns > 0.22) {
+      skyMat.uniforms.topColor.value.setHex(0x2a7de1); skyMat.uniforms.midColor.value.setHex(0x88d4f2); skyMat.uniforms.horizonColor.value.setHex(0xffe9bd);
+      scene.fog.color.setHex(0xbbe8f2); scene.fog.near = 140; scene.fog.far = 620; sunLight.intensity = 1.05; hemiLight.intensity = 1.05;
+    } else if (ns > -0.15) {
+      skyMat.uniforms.topColor.value.setHex(0x3b4d8f); skyMat.uniforms.midColor.value.setHex(0xe88b68); skyMat.uniforms.horizonColor.value.setHex(0xffd594);
+      scene.fog.color.setHex(0xf2b58d); scene.fog.near = 130; scene.fog.far = 560; sunLight.intensity = 0.85; hemiLight.intensity = 0.85;
+    } else {
+      skyMat.uniforms.topColor.value.setHex(0x0f2042); skyMat.uniforms.midColor.value.setHex(0x1f3c69); skyMat.uniforms.horizonColor.value.setHex(0x365b80);
+      scene.fog.color.setHex(0x244266); scene.fog.near = 110; scene.fog.far = 480; sunLight.intensity = 0.45; hemiLight.intensity = 0.65;
+    }
+
+    const sc = getPlayerScale(), dist = 16 + sc * 11;
+    const baseH = player.swimming ? -1.4 : getTerrainHeight(player.x, player.z);
+    const targetY = baseH + 2.4 * sc;
+    const camX = player.x + Math.sin(camOrbit.yaw) * Math.cos(camOrbit.pitch) * dist;
+    const camZ = player.z + Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch) * dist;
+    const camY = Math.max(getTerrainHeight(camX, camZ) + 2.8, targetY + Math.sin(camOrbit.pitch) * dist);
+    const sx = world.screenShake > 0 ? (Math.random() - 0.5) * world.screenShake * 1.8 : 0;
+    const sy = world.screenShake > 0 ? (Math.random() - 0.5) * world.screenShake * 1.8 : 0;
+    camera.position.lerp(new THREE.Vector3(camX + sx, camY + sy, camZ), 0.16);
+    camera.lookAt(player.x, targetY, player.z);
+  }
+
+  function updateHud() {
+    document.getElementById('hudStage').textContent = STAGES[player.stageIdx].name;
+    document.getElementById('hudWeight').textContent = `${getPlayerWeight().toLocaleString()} kg`;
+    document.getElementById('barHp').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    document.getElementById('barHunger').style.width = `${player.hunger}%`;
+    document.getElementById('barThirst').style.width = `${player.thirst}%`;
+    document.getElementById('barStamina').style.width = `${player.stamina}%`;
+    document.getElementById('barGrowth').style.width = `${player.growth}%`;
+  }
+
+  let lastRender = 0;
+  function gameLoop(now) {
+    rafId = requestAnimationFrame(gameLoop);
+    // Zero GPU burn when tab is hidden or phone is in portrait mode!
+    if (document.hidden || window.innerHeight > window.innerWidth) { lastFrame = now; return; }
+    // Steady 36 FPS thermal-friendly cap prevents mobile overheating!
+    if (now - lastRender < 26) return;
+    lastRender = now;
+
+    const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+    if (hitStop > 0) { hitStop -= dt; if (threeReady) renderer.render(scene, camera); return; }
+    if (gameRunning && !paused && !player.dead) {
+      updateSimulation(dt); updateHud();
+      if (threeReady) { updateCameraAndSky(); renderer.render(scene, camera); }
+    } else if (photoMode && threeReady) {
+      updateCameraAndSky(); renderer.render(scene, camera);
+    } else if (!gameRunning && threeReady) {
+      // Gentle slow preview on start screen
+      camOrbit.yaw += dt * 0.06; updateCameraAndSky(); renderer.render(scene, camera);
+    }
+  }
+
+  window.addEventListener('resize', () => { if (!threeReady) return; camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+  window.addEventListener('load', () => { initThree(); if (threeReady) { buildPrehistoricWorld(); lastFrame = performance.now(); rafId = requestAnimationFrame(gameLoop); } refreshSavedProfilesList(); });
+})();
+</script>
+</body>
+</html>
