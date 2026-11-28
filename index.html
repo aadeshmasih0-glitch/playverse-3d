@@ -406,7 +406,7 @@
     card.className = 'game-card';
     card.innerHTML = `
       <div class="card-thumb">
-        <img src="${g.image}" alt="${g.title}" loading="lazy">
+        ${g.image ? `<img src="${g.image}" alt="${g.title}" loading="lazy">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a,#1e293b,#064e3b);font-size:28px;font-weight:900;color:#fbbf24;letter-spacing:0.05em;">🎮 ${g.title}</div>`}
         <span class="card-tag">${g.tag || 'LIVE'}</span>
         <button class="fav-btn ${isFav ? 'active' : ''}" type="button" aria-label="Favorite">${isFav ? '❤️' : '🤍'}</button>
       </div>
@@ -525,8 +525,45 @@
   document.getElementById('closeProfileBtn').addEventListener('click', () => document.getElementById('profileModal').classList.add('hidden'));
   document.getElementById('brandHome').addEventListener('click', () => { activeCat = 'all'; searchTerm = ''; document.getElementById('searchInput').value = ''; rebuildCategoryPills(); renderGrids(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
+  async function loadExternalGames() {
+    if (!window.location.protocol.startsWith('http')) return;
+    try {
+      const res = await fetch('games.json?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const extra = await res.json();
+      if (!Array.isArray(extra) || !extra.length) return;
+      const merged = [...DEFAULT_GAMES];
+      for (const item of extra) {
+        if (!item || !item.id || !item.title || !item.url) continue;
+        const clean = {
+          id: String(item.id),
+          title: String(item.title),
+          category: String(item.category || '3D Games'),
+          tag: String(item.tag || 'NEW 3D'),
+          url: String(item.url),
+          image: String(item.image || ''),
+          desc: String(item.desc || 'Play free 3D web game on PLAYVERSE 3D!'),
+          players: String(item.players || '3D Web Game'),
+          rating: String(item.rating || '4.9 ★'),
+          baseLikes: Number(item.baseLikes || 50)
+        };
+        const idx = merged.findIndex(g => g.id === clean.id);
+        if (idx >= 0) {
+          merged[idx] = { ...merged[idx], ...clean, image: clean.image || merged[idx].image };
+        } else {
+          merged.push(clean);
+        }
+      }
+      GAMES = merged;
+      rebuildCategoryPills();
+      updateNavAndDaily();
+      renderGrids();
+    } catch (_) {}
+  }
+
   function initPortal() {
     loadState(); rebuildCategoryPills(); updateNavAndDaily(); renderGrids();
+    loadExternalGames();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPortal);
   else initPortal();
