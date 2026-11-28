@@ -153,7 +153,15 @@
   .card-play { color: var(--amber-hi); font-weight: 800; }
 
   /* Sponsor Banner Slot (Hidden automatically until you paste an ad script inside) */
-  #portalAdSlot { margin: 26px 0; text-align: center; }
+  #portalAdSlot {
+    margin: 26px 0; padding: 14px 12px; text-align: center;
+    background: rgba(15, 22, 31, 0.85); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+  }
+  #portalAdSlot .ad-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  }
 
   .theater {
     position: fixed; inset: 0; z-index: 60; background: rgba(7, 11, 15, 0.96);
@@ -266,8 +274,12 @@
     <div class="games-grid" id="gamesGrid"></div>
   </section>
 
-  <!-- OWNER AD SLOT: Paste your Adsterra / Monetag / AdSense snippet inside this div when live -->
-  <div id="portalAdSlot"></div>
+  <!-- ADSTERRA NATIVE BANNER (Placement ID: 32529439) -->
+  <div id="portalAdSlot">
+    <div class="ad-label">Sponsored</div>
+    <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/dd85a1c2947647f1445e1738eff738d1"></script>
+    <div id="container-dd85a1c2947647f1445e1738eff738d1"></div>
+  </div>
 </main>
 
 <footer>
