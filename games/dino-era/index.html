@@ -445,6 +445,7 @@
     <div class="vitals-card">
       <div class="weight-row">
         <span class="stage-tag" id="hudStage">Hatchling</span>
+        <span style="font-size:10px;color:#fde047;font-weight:800;" id="hudKings">👑 0/5</span>
         <span class="weight-val" id="hudWeight">15 kg</span>
       </div>
       <div class="mini-bars">
@@ -460,12 +461,14 @@
   <div class="status-chip" id="statusChip">🌿 Hidden</div>
   <button id="contextActionBtn" class="menu-btn hidden" type="button" style="position:absolute;bottom:148px;right:14px;pointer-events:auto;border-color:#38bdf8;background:rgba(12,35,48,0.92);">💧 Drink Water (E)</button>
 
-  <!-- Clean 4-Button Combat & Survival Pad (Bottom-Right) -->
-  <div class="action-pad">
-    <button class="act-btn primary-act" id="btnBite" type="button"><span>🦷</span><span>Bite</span><span class="k">SPACE</span></button>
-    <button class="act-btn" id="btnHeavy" type="button"><span>💥</span><span id="heavyLabel">Tail Slam</span><span class="k">F</span></button>
-    <button class="act-btn" id="btnSprint" type="button"><span>🏃</span><span>Sprint</span><span class="k">SHIFT</span></button>
-    <button class="act-btn" id="btnHide" type="button"><span>🌿</span><span id="hideLabel">Hide</span><span class="k">H</span></button>
+  <!-- Clean Action Pad (Bottom-Right) -->
+  <div class="action-pad" style="grid-template-columns:repeat(3,56px);gap:6px;">
+    <button class="act-btn primary-act" id="btnBite" type="button" style="width:56px;height:56px;"><span>🦷</span><span>Bite</span><span class="k">SPACE</span></button>
+    <button class="act-btn" id="btnJump" type="button" style="width:56px;height:56px;border-color:rgba(253,224,71,0.6);"><span>🦘</span><span>Pounce</span><span class="k">J</span></button>
+    <button class="act-btn" id="btnHeavy" type="button" style="width:56px;height:56px;"><span>💥</span><span id="heavyLabel">Slam</span><span class="k">F</span></button>
+    <button class="act-btn" id="btnSprint" type="button" style="width:56px;height:56px;"><span>🏃</span><span>Sprint</span><span class="k">SHIFT</span></button>
+    <button class="act-btn" id="btnHide" type="button" style="width:56px;height:56px;"><span>🌿</span><span id="hideLabel">Hide</span><span class="k">H</span></button>
+    <button class="act-btn" id="btnRoar" type="button" style="width:56px;height:56px;"><span>🦖</span><span>Roar</span><span class="k">Q</span></button>
   </div>
 </div>
 
@@ -707,7 +710,11 @@
     { kind: 'spino',   name: 'Spinosaurus',     role: 'carnivore', weight: 3800, hp: 560,  dmg: 52,  speed: 11, runSpeed: 23, scale: 2.15, r: 6.0, count: 3,  meat: 4, growth: 10.0, body: 0x0f766e, belly: 0xccfbf1, stripe: 0x134e4a, isSpino: true },
     { kind: 'trex',    name: 'T-Rex',           role: 'carnivore', weight: 5200, hp: 720,  dmg: 65,  speed: 11, runSpeed: 24, scale: 2.35, r: 6.4, count: 2,  meat: 4, growth: 12.0, body: 0x991b1b, belly: 0xfecaca, stripe: 0x450a0a },
     { kind: 'brachio', name: 'Brachiosaurus',   role: 'defender',  weight: 6000, hp: 850,  dmg: 55,  speed: 8,  runSpeed: 14, scale: 2.55, r: 7.2, count: 2,  meat: 5, growth: 14.0, body: 0x5ea84c, belly: 0xf4f7d4, stripe: 0x35692c, isBrachio: true },
-    { kind: 'alpha',   name: 'ALPHA SCARRED REX', role: 'carnivore', weight: 8500, hp: 1200, dmg: 85, speed: 12, runSpeed: 25, scale: 2.9, r: 7.6, count: 1, meat: 6, growth: 20.0, body: 0x450a0a, belly: 0xfdba74, stripe: 0x1c1917, isAlpha: true }
+    { kind: 'king_valley',   name: '👑 VALLEY RAPTOR KING',   role: 'carnivore', weight: 260,  hp: 210,  dmg: 22, speed: 15, runSpeed: 26, scale: 1.35, r: 4.0, count: 1, meat: 3, growth: 8.0,  body: 0x15803d, belly: 0xfef08a, stripe: 0x052e16, isKing: true, kingBiome: 'valley',   kx: 110,  kz: -90 },
+    { kind: 'king_canyon',   name: '👑 CANYON TRICERA LORD',  role: 'defender',  weight: 1900, hp: 460,  dmg: 42, speed: 11, runSpeed: 21, scale: 2.0,  r: 5.5, count: 1, meat: 4, growth: 11.0, body: 0xb45309, belly: 0xfef3c7, stripe: 0x451a03, isKing: true, kingBiome: 'canyon',   kx: 420,  kz: 20, isTricera: true },
+    { kind: 'king_redwoods', name: '👑 REDWOOD CARNO CHIEF',  role: 'carnivore', weight: 2200, hp: 520,  dmg: 46, speed: 13, runSpeed: 24, scale: 1.95, r: 5.2, count: 1, meat: 4, growth: 12.0, body: 0x991b1b, belly: 0xfdba74, stripe: 0x450a0a, isKing: true, kingBiome: 'redwoods', kx: -410, kz: -30, isCarno: true },
+    { kind: 'king_lagoon',   name: '👑 LAGOON SPINO EMPEROR', role: 'carnivore', weight: 4600, hp: 780,  dmg: 58, speed: 11, runSpeed: 23, scale: 2.45, r: 6.5, count: 1, meat: 5, growth: 15.0, body: 0x0d9488, belly: 0xccfbf1, stripe: 0x134e4a, isKing: true, kingBiome: 'lagoon',   kx: 10,   kz: 390, isSpino: true },
+    { kind: 'alpha',         name: '👑 VOLCANO SCARRED REX',  role: 'carnivore', weight: 8500, hp: 1200, dmg: 85, speed: 12, runSpeed: 25, scale: 2.9,  r: 7.6, count: 1, meat: 6, growth: 20.0, body: 0x450a0a, belly: 0xfdba74, stripe: 0x1c1917, isAlpha: true, isKing: true, kingBiome: 'volcano', kx: 20, kz: -450 }
   ];
 
   const SKIN_DEFS = [
@@ -984,6 +991,31 @@
     g.position.set(x, y - 0.3, z); return g;
   }
 
+  function createTitanSkeletonArch(x, z) {
+    const g = new THREE.Group(), y = getTerrainHeight(x, z);
+    const boneMat = new THREE.MeshLambertMaterial({ color: 0xf5f5f4 });
+    // Spine ridge + 6 massive curved rib arches you can run underneath!
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 42, 7), boneMat);
+    spine.rotation.x = Math.PI / 2; spine.position.y = 1.6; g.add(spine);
+    for (let i = -2; i <= 2; i++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(11 - Math.abs(i) * 1.1, 0.9, 6, 12, Math.PI), boneMat);
+      rib.position.set(0, 0.5, i * 7.5); g.add(rib);
+    }
+    g.position.set(x, y, z); return g;
+  }
+
+  function createWildEggNest(x, z) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.9, 6, 12), new THREE.MeshLambertMaterial({ color: 0x784c27 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.5; g.add(ring);
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(1.4, 9, 7), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.7 }));
+    egg.scale.set(0.85, 1.3, 0.85); egg.position.y = 1.5; g.add(egg);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.2, 48, 7, 1, true), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+    beam.position.y = 24; g.add(beam);
+    g.position.set(x, getTerrainHeight(x, z), z);
+    g.userData = { egg }; return g;
+  }
+
   function createSecretCrystalCave(x, z, r) {
     const g = createSafeCave(x, z, r);
     const cMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
@@ -1007,6 +1039,7 @@
 
   const world = {
     caves: [], ferns: [], trees: [], berries: [], meats: [], ambers: [], shrines: [],
+    wildEggs: [], meteorCores: [], meteorTimer: 32,
     recruits: [], packBuddies: [], dinos: [], smokePuffs: [], nestMesh: null,
     activeTarget: null, targetTimer: 0,
     timeOfDay: 0.30, dayCount: 1, weather: 'clear', weatherTimer: 25, lightningCd: 8,
@@ -1020,8 +1053,9 @@
     perks: { jaws: 0, scales: 0, legs: 0, growth: 0 },
     unlockedSkins: ['natural'], equippedSkin: 'natural',
     unlockedShrines: [], codex: [], visitedBiomes: ['valley'],
-    packCount: 0, nest: null, bossDefeated: false,
+    packCount: 0, nest: null, bossDefeated: false, kingsSlain: [],
     hiding: false, diving: false, swimming: false, inCover: false, inCave: false,
+    jumpY: 0, vy: 0, frenzyTimer: 0,
     biteCd: 0, biteAnim: 0, heavyCd: 0, roarCd: 0,
     invulnTimer: 0, hurtFlash: 0, walkPhase: 0, dead: false, mesh: null
   };
@@ -1173,11 +1207,25 @@
       world.recruits.push({ x: rx, z: rz, angle: rng() * Math.PI * 2, mesh });
     }
 
-    // LIVING ECOSYSTEM DINOSAURS (All 9 Species — Every single one fightable & killable!)
+    // Giant Prehistoric Skeleton Arches (Memorable 3D Landmarks!)
+    worldGroup.add(createTitanSkeletonArch(-85, 85));
+    worldGroup.add(createTitanSkeletonArch(280, -110));
+    worldGroup.add(createTitanSkeletonArch(-260, -180));
+
+    // Stealable Wild Dino Egg Nests (Sneak, Steal Egg for huge Growth + Amber, and Run!)
+    world.wildEggs = [];
+    world.meteorCores = [];
+    for (const [ex, ez] of [[75, -55], [-120, -40], [160, 140], [-240, 120], [320, -40], [-70, -290]]) {
+      const em = createWildEggNest(ex, ez);
+      worldGroup.add(em);
+      world.wildEggs.push({ x: ex, z: ez, stolen: false, mesh: em });
+    }
+
+    // LIVING ECOSYSTEM DINOSAURS + 5 BIOME ALPHA KINGS!
     world.dinos = [];
     for (const sp of DINO_SPECIES) {
       for (let i = 0; i < sp.count; i++) {
-        if (sp.isAlpha && player.bossDefeated) continue;
+        if (sp.isKing && player.kingsSlain.includes(sp.kind)) continue;
         spawnWildDino(sp, rng, i < 4 && sp.kind === 'compy');
       }
     }
@@ -1191,7 +1239,7 @@
   function spawnWildDino(sp, rngFn = Math.random, nearSpawn = false) {
     if (!worldGroup) return;
     let x, z;
-    if (sp.isAlpha) { x = 20; z = -450; }
+    if (sp.isKing) { x = sp.kx; z = sp.kz; }
     else if (nearSpawn) { const a = rngFn() * Math.PI * 2, d = 24 + rngFn() * 35; x = Math.cos(a) * d; z = Math.sin(a) * d; }
     else {
       const minD = sp.weight > 1000 ? 200 : 45;
@@ -1203,6 +1251,10 @@
       isSpino: !!sp.isSpino, isCarno: !!sp.isCarno, isTricera: !!sp.isTricera,
       isBrachio: !!sp.isBrachio, isAlpha: !!sp.isAlpha, baseScale: sp.scale
     });
+    if (sp.isKing) {
+      const kb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.5, 55, 7, 1, true), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.24, side: THREE.DoubleSide }));
+      kb.position.y = 28; mesh.add(kb);
+    }
     mesh.position.set(x, getTerrainHeight(x, z), z); worldGroup.add(mesh);
     world.dinos.push({
       ...sp, maxHp: sp.hp, x, z, angle: rngFn() * Math.PI * 2,
@@ -1266,11 +1318,15 @@
       player.kills++;
       const amberDrop = d.isAlpha ? 10 : (d.weight >= 3000 ? 4 : (d.weight >= 1000 ? 2 : 1));
       player.amber += amberDrop;
-      if (d.isAlpha) {
-        player.bossDefeated = true;
-        if (!player.unlockedSkins.includes('magma')) player.unlockedSkins.push('magma');
-        if (!player.unlockedSkins.includes('crown')) player.unlockedSkins.push('crown');
-        showTip(`👑 ALPHA SCARRED REX SLAIN! +10 🟠 Amber & Magma/Crown Skins Unlocked!`);
+      if (d.isKing) {
+        if (!player.kingsSlain.includes(d.kind)) player.kingsSlain.push(d.kind);
+        player.frenzyTimer = 12;
+        if (d.isAlpha) {
+          player.bossDefeated = true;
+          if (!player.unlockedSkins.includes('magma')) player.unlockedSkins.push('magma');
+          if (!player.unlockedSkins.includes('crown')) player.unlockedSkins.push('crown');
+        }
+        showTip(`👑 ${d.name} DEFEATED! Territory Conquered (${player.kingsSlain.length}/5) + FRENZY MODE!`);
       } else {
         showTip(`☠️ Killed ${d.name} (${d.weight.toLocaleString()} kg)! Eat the fresh Meat Carcass! (+${amberDrop} 🟠)`);
       }
@@ -1279,7 +1335,7 @@
     }
 
     // Respawn a new dino of this species far away later so the ecosystem stays alive!
-    if (!d.isAlpha) {
+    if (!d.isKing) {
       const spDef = DINO_SPECIES.find(s => s.kind === d.kind);
       if (spDef) setTimeout(() => { if (gameRunning) spawnWildDino(spDef, Math.random, false); }, 18000);
     }
@@ -1293,7 +1349,9 @@
     player.x += Math.sin(player.angle) * (3.5 + getPlayerScale() * 1.4);
     player.z += Math.cos(player.angle) * (3.5 + getPlayerScale() * 1.4);
 
-    const dmg = getPlayerBiteDmg();
+    const frenzyMult = player.frenzyTimer > 0 ? 1.85 : 1.0;
+    const pounceCrit = player.jumpY > 0.8 ? 1.9 : 1.0;
+    const dmg = Math.round(getPlayerBiteDmg() * frenzyMult * pounceCrit);
     const reach = 7.5 + getPlayerScale() * 3.8;
     let hit = false;
     for (const d of world.dinos) {
@@ -1324,6 +1382,18 @@
       }
     }
     if (hits > 0) showTip(`💥 HEAVY TAIL SLAM! Hit ${hits} dinosaur(s) for ${dmg} DMG!`);
+  }
+
+  function performJumpPounce() {
+    if (!gameRunning || paused || player.dead || player.swimming) return;
+    if (player.jumpY > 0.2) { performBite(); return; } // Mid-air Pounce Bite!
+    if (player.stamina < 12) return;
+    player.stamina -= 12;
+    player.vy = 24 + getPlayerScale() * 3;
+    // Forward leap boost!
+    player.x += Math.sin(player.angle) * 5;
+    player.z += Math.cos(player.angle) * 5;
+    AudioEngine.tone(260, 520, 0.14, 'triangle', 0.15);
   }
 
   function performRoar() {
@@ -1386,7 +1456,7 @@
       stamina: Math.round(player.stamina), growth: Number(player.growth.toFixed(2)), amber: player.amber, kills: player.kills,
       perks: { ...player.perks }, unlockedSkins: [...player.unlockedSkins], equippedSkin: player.equippedSkin,
       unlockedShrines: [...player.unlockedShrines], codex: [...player.codex], visitedBiomes: [...player.visitedBiomes],
-      packCount: world.packBuddies.length, nest: player.nest, bossDefeated: player.bossDefeated,
+      packCount: world.packBuddies.length, nest: player.nest, bossDefeated: player.bossDefeated, kingsSlain: [...player.kingsSlain],
       dayCount: world.dayCount, timeOfDay: Number(world.timeOfDay.toFixed(3)), updatedAt: Date.now()
     };
   }
@@ -1402,7 +1472,7 @@
     player.unlockedShrines = Array.isArray(d.unlockedShrines) ? d.unlockedShrines : [];
     player.codex = Array.isArray(d.codex) ? d.codex : [];
     player.visitedBiomes = Array.isArray(d.visitedBiomes) ? d.visitedBiomes : ['valley'];
-    player.packCount = Number(d.packCount) || 0; player.nest = d.nest || null; player.bossDefeated = !!d.bossDefeated;
+    player.packCount = Number(d.packCount) || 0; player.nest = d.nest || null; player.bossDefeated = !!d.bossDefeated; player.kingsSlain = Array.isArray(d.kingsSlain) ? d.kingsSlain : [];
     recomputePlayerCaps();
     player.hp = Math.max(35, Math.min(player.maxHp, Number(d.hp) || player.maxHp));
     player.hunger = Math.max(30, Math.min(100, Number(d.hunger) || 100));
@@ -1794,6 +1864,7 @@
     if (k === ' ') { e.preventDefault(); performBite(); }
     if (k === 'f') performHeavySlam();
     if (k === 'q') performRoar();
+    if (k === 'j') performJumpPounce();
     if (k === 'e') performInteract();
     if (k === 'h') toggleHideOrDive();
   });
@@ -1830,6 +1901,8 @@
   btnHide.addEventListener('click', () => { AudioEngine.init(); toggleHideOrDive(); });
   document.getElementById('btnBite').addEventListener('click', () => { AudioEngine.init(); performBite(); });
   document.getElementById('btnHeavy').addEventListener('click', () => { AudioEngine.init(); performHeavySlam(); });
+  document.getElementById('btnJump').addEventListener('click', () => { AudioEngine.init(); performJumpPounce(); });
+  document.getElementById('btnRoar').addEventListener('click', () => { AudioEngine.init(); performRoar(); });
 
   function toggleHideOrDive() {
     if (!gameRunning || paused || player.dead) return;
@@ -1917,7 +1990,22 @@
     const targetFov = sprinting ? 65 : 58;
     if (camera && Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7); camera.updateProjectionMatrix(); }
 
-    let moveSpeed = st.speed * sp.speedMult * (1 + (player.perks.legs || 0) * 0.08);
+    if (player.frenzyTimer > 0) player.frenzyTimer = Math.max(0, player.frenzyTimer - dt);
+    if (player.jumpY > 0 || player.vy > 0) {
+      player.jumpY += player.vy * dt;
+      player.vy -= 62 * dt;
+      if (player.jumpY <= 0) {
+        player.jumpY = 0; player.vy = 0;
+        // Landing Pounce Shockwave!
+        for (const d of world.dinos) {
+          if (!d.dead && Math.hypot(d.x - player.x, d.z - player.z) < 7 + getPlayerScale() * 3) {
+            damageDino(d, Math.round(getPlayerBiteDmg() * 1.45), true);
+            showTip('🦘 POUNCE CRIT SLAM!');
+          }
+        }
+      }
+    }
+    let moveSpeed = st.speed * sp.speedMult * (1 + (player.perks.legs || 0) * 0.08) * (player.frenzyTimer > 0 ? 1.38 : 1.0);
     if (sprinting) { moveSpeed *= 1.48; player.stamina = Math.max(0, player.stamina - dt * 15); }
     else player.stamina = Math.min(100, player.stamina + dt * (mag > 0.1 ? 14 : 26));
     if (player.hiding) moveSpeed *= 0.48;
@@ -1966,6 +2054,56 @@
         spawnFloatingNumber(new THREE.Vector3(m.x, getTerrainHeight(m.x, m.z) + 2, m.z), `+MEAT!`, '#4ade80');
       } else if (m.life <= 0) { if (worldGroup && m.mesh) worldGroup.remove(m.mesh); world.meats.splice(i, 1); }
     }
+    // Wild Dino Egg Stealing (Jurassic Park Adrenaline!)
+    for (const eg of world.wildEggs) {
+      if (eg.stolen) continue;
+      if (eg.mesh.userData.egg) eg.mesh.userData.egg.rotation.y += dt * 2;
+      if (Math.hypot(eg.x - player.x, eg.z - player.z) < 6.5 + getPlayerScale() * 1.5) {
+        eg.stolen = true;
+        if (worldGroup && eg.mesh) worldGroup.remove(eg.mesh);
+        player.amber += 3; addGrowth(5.5); player.frenzyTimer = 10;
+        AudioEngine.grow();
+        // Nearby carnivores get enraged & chase briefly!
+        for (const d of world.dinos) {
+          if (!d.dead && d.role === 'carnivore' && Math.hypot(d.x - player.x, d.z - player.z) < 110) {
+            d.state = 'fight_player'; d.chaseTimer = 5.0;
+          }
+        }
+        showTip('🥚 STOLE GIANT DINO EGG! +5.5% Growth, +3 🟠 & FRENZY SPEED — RUN!');
+      }
+    }
+
+    // Live Crashing Meteor Frenzy Cores!
+    world.meteorTimer -= dt;
+    if (world.meteorTimer <= 0 && world.meteorCores.length < 3) {
+      world.meteorTimer = 42;
+      const ma = Math.random() * Math.PI * 2;
+      const mx = Math.max(-ISLAND_RADIUS + 140, Math.min(ISLAND_RADIUS - 140, player.x + Math.cos(ma) * 75));
+      const mz = Math.max(-ISLAND_RADIUS + 140, Math.min(ISLAND_RADIUS - 140, player.z + Math.sin(ma) * 75));
+      if (!isInWater(mx, mz, 8)) {
+        const mg = new THREE.Group();
+        const core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        core.position.y = 2.2;
+        const mBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, 70, 7, 1, true), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+        mBeam.position.y = 35; mg.add(core, mBeam);
+        mg.position.set(mx, getTerrainHeight(mx, mz), mz);
+        if (worldGroup) worldGroup.add(mg);
+        world.meteorCores.push({ x: mx, z: mz, mesh: mg, core });
+        world.screenShake = 0.7; AudioEngine.thunder();
+        showTip('☄️ A STARLIGHT METEOR crashed nearby! Grab the glowing blue core for 2x FRENZY POWER!');
+      }
+    }
+    for (let i = world.meteorCores.length - 1; i >= 0; i--) {
+      const mc = world.meteorCores[i]; mc.core.rotation.y += dt * 3;
+      if (Math.hypot(mc.x - player.x, mc.z - player.z) < 7 + getPlayerScale() * 1.5) {
+        if (worldGroup && mc.mesh) worldGroup.remove(mc.mesh);
+        world.meteorCores.splice(i, 1);
+        player.frenzyTimer = 15; player.amber += 3; addGrowth(4.5); player.hp = player.maxHp;
+        AudioEngine.shrine();
+        showTip('⚡ STARLIGHT FRENZY ACTIVE (15s)! 2x Speed, 2x Bite Power & Full HP!');
+      }
+    }
+
     for (let i = world.berries.length - 1; i >= 0; i--) {
       const b = world.berries[i];
       if (player.hunger < 96 && Math.hypot(b.x - player.x, b.z - player.z) < 4.5 + getPlayerScale()) {
@@ -2006,7 +2144,7 @@
       player.mesh.scale.set(sc, sc * (player.hiding ? 0.66 : 1), sc);
       let py = getTerrainHeight(player.x, player.z);
       if (player.swimming) py = player.diving ? -3.4 : -1.5 + Math.sin(performance.now() * 0.005) * 0.25;
-      player.mesh.position.set(player.x, py, player.z); player.mesh.rotation.y = player.angle;
+      player.mesh.position.set(player.x, py + player.jumpY, player.z); player.mesh.rotation.y = player.angle;
       animateDino(player.mesh, player.walkPhase, mag > 0.05 || player.swimming, player.biteAnim > 0);
     }
 
@@ -2195,6 +2333,7 @@
   function updateHud() {
     document.getElementById('hudStage').textContent = STAGES[player.stageIdx].name;
     document.getElementById('hudWeight').textContent = `${getPlayerWeight().toLocaleString()} kg`;
+    document.getElementById('hudKings').textContent = player.frenzyTimer > 0 ? `🔥 FRENZY ${Math.ceil(player.frenzyTimer)}s` : `👑 ${player.kingsSlain.length}/5`;
     document.getElementById('barHp').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
     document.getElementById('barHunger').style.width = `${player.hunger}%`;
     document.getElementById('barThirst').style.width = `${player.thirst}%`;
