@@ -254,8 +254,8 @@
     <div class="games-grid" id="recentGrid"></div>
   </section>
 
-  <!-- LIVE GAMES CATALOG (Strictly ONLY games published by the owner!) -->
-  <section>
+  <!-- LIVE GAMES CATALOG (Auto-shows grid once 2+ games exist or when searching/filtering) -->
+  <section id="catalogSection">
     <div class="section-head">
       <h2 class="section-title">🎮 Official Games (<span id="liveGameCount">1</span>)</h2>
       <div class="cats" id="catBar">
@@ -413,6 +413,10 @@
 
   function renderGrids() {
     document.getElementById('liveGameCount').textContent = String(GAMES.length);
+    const catSec = document.getElementById('catalogSection');
+    const showCatalog = GAMES.length > 1 || searchTerm.length > 0 || activeCat !== 'all';
+    catSec.classList.toggle('hidden', !showCatalog);
+
     const grid = document.getElementById('gamesGrid'); grid.innerHTML = '';
     const filtered = GAMES.filter(g => {
       if (activeCat === 'favorites' && !state.favorites.includes(g.id)) return false;
@@ -426,7 +430,7 @@
     const recSec = document.getElementById('recentSection'), recGrid = document.getElementById('recentGrid');
     recGrid.innerHTML = '';
     const recGames = state.recent.map(id => GAMES.find(g => g.id === id)).filter(Boolean);
-    recSec.classList.toggle('hidden', recGames.length === 0);
+    recSec.classList.toggle('hidden', GAMES.length <= 1 || recGames.length === 0);
     for (const g of recGames.slice(0, 4)) recGrid.appendChild(makeCardEl(g));
   }
 
