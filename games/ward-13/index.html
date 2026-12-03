@@ -1,1 +1,2579 @@
-temp
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>WARD 13 — Abandoned Hospital 3D Horror</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --blood: #b91c1c;
+    --blood-bright: #ef4444;
+    --cold: #7dd3fc;
+    --mint: #34d399;
+    --amber: #f59e0b;
+    --bg: #05070a;
+    --panel: rgba(10, 14, 20, 0.86);
+    --border: rgba(148, 163, 184, 0.22);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: #e2e8f0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    touch-action: none;
+  }
+  #game-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    background: #040608;
+  }
+
+  /* Atmospheric Overlays */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(circle at center, transparent 42%, rgba(0,0,0,0.82) 100%);
+    transition: opacity 0.15s;
+  }
+  #danger-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+    background: radial-gradient(circle at center, transparent 30%, rgba(153, 27, 27, 0.72) 100%);
+    mix-blend-mode: screen;
+  }
+  #static-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 3px);
+  }
+  #locker-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none;
+    background:
+      linear-gradient(90deg, rgba(5,7,10,0.96) 0%, rgba(5,7,10,0.96) 16%, transparent 20%, transparent 80%, rgba(5,7,10,0.96) 84%, rgba(5,7,10,0.96) 100%),
+      repeating-linear-gradient(180deg, rgba(5,7,10,0.94) 0px, rgba(5,7,10,0.94) 18px, transparent 18px, transparent 38px);
+  }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid rgba(226, 232, 240, 0.75);
+    background: rgba(255,255,255,0.2);
+    pointer-events: none; z-index: 12; display: none;
+    transition: transform 0.12s, border-color 0.12s, background 0.12s;
+  }
+  #crosshair.active {
+    transform: translate(-50%, -50%) scale(1.65);
+    border-color: var(--amber);
+    background: rgba(245, 158, 11, 0.35);
+  }
+
+  /* Interact Prompt */
+  #interact-prompt {
+    position: fixed; top: 58%; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 12, 18, 0.88); border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fef3c7; padding: 8px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.4px;
+    pointer-events: none; z-index: 14; display: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.65);
+    white-space: nowrap;
+  }
+  #interact-prompt .key-badge {
+    display: inline-block; background: var(--amber); color: #0b0f14;
+    padding: 1px 7px; border-radius: 4px; margin-right: 7px; font-weight: 800;
+  }
+
+  /* Toast notification */
+  #toast {
+    position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 16, 24, 0.92); border: 1px solid rgba(125, 211, 252, 0.4);
+    color: #f1f5f9; padding: 9px 18px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.3px;
+    pointer-events: none; z-index: 25; opacity: 0; transition: opacity 0.25s;
+    max-width: 86vw; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+  #toast.danger { border-color: rgba(239, 68, 68, 0.7); color: #fecaca; }
+
+  /* HUD */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none;
+  }
+  .hud-top-left {
+    position: absolute; top: 14px; left: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px; max-width: 310px;
+    backdrop-filter: blur(6px);
+  }
+  .zone-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1.6px;
+    color: var(--cold); font-weight: 700; margin-bottom: 4px;
+  }
+  .obj-text {
+    font-size: 13px; color: #f8fafc; font-weight: 600; line-height: 1.35;
+  }
+  .inv-row {
+    display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: #cbd5e1; flex-wrap: wrap;
+  }
+  .inv-pill {
+    background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(148,163,184,0.22);
+    padding: 3px 8px; border-radius: 6px; font-weight: 600;
+  }
+  .inv-pill.done { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; }
+
+  .hud-top-right {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; gap: 8px; align-items: center; pointer-events: auto;
+  }
+  .hud-icon-btn {
+    background: var(--panel); border: 1px solid var(--border);
+    color: #e2e8f0; padding: 8px 12px; border-radius: 8px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    backdrop-filter: blur(6px); transition: background 0.15s, border-color 0.15s;
+  }
+  .hud-icon-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(226,232,240,0.4); }
+
+  .hud-bottom-left {
+    position: absolute; bottom: 16px; left: 16px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px; width: 205px;
+    backdrop-filter: blur(6px);
+  }
+  .bar-row { margin-bottom: 6px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-label {
+    display: flex; justify-content: space-between; font-size: 11px;
+    font-weight: 600; color: #cbd5e1; margin-bottom: 3px;
+  }
+  .bar-track {
+    width: 100%; height: 6px; background: rgba(30, 41, 59, 0.9);
+    border-radius: 99px; overflow: hidden;
+  }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.1s linear; }
+  #battery-bar { background: linear-gradient(90deg, #f59e0b, #fde047); width: 100%; }
+  #stamina-bar { background: linear-gradient(90deg, #38bdf8, #34d399); width: 100%; }
+
+  #stance-indicator {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 99px; font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; color: #cbd5e1; text-transform: uppercase;
+  }
+  #stance-indicator.hiding { border-color: var(--mint); color: #a7f3d0; }
+  #stance-indicator.danger { border-color: var(--blood-bright); color: #fecaca; }
+
+  /* Mobile Touch Controls */
+  #touch-controls {
+    position: fixed; inset: 0; pointer-events: none; z-index: 16; display: none;
+  }
+  #joystick-zone {
+    position: absolute; bottom: 26px; left: 24px; width: 126px; height: 126px;
+    border-radius: 50%; background: rgba(15, 23, 42, 0.45);
+    border: 2px solid rgba(148, 163, 184, 0.35); pointer-events: auto;
+    touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute; top: 50%; left: 50%; width: 50px; height: 50px;
+    margin: -25px 0 0 -25px; border-radius: 50%;
+    background: rgba(226, 232, 240, 0.72); border: 2px solid #fff;
+    pointer-events: none;
+  }
+  #look-zone {
+    position: absolute; top: 64px; right: 0; bottom: 0; left: 42%;
+    pointer-events: auto; touch-action: none;
+  }
+  .touch-actions {
+    position: absolute; bottom: 24px; right: 20px;
+    display: grid; grid-template-columns: repeat(2, 62px); gap: 10px;
+    pointer-events: auto; z-index: 17;
+  }
+  .touch-btn {
+    width: 62px; height: 54px; border-radius: 12px;
+    background: rgba(10, 14, 22, 0.78); border: 1.5px solid rgba(148, 163, 184, 0.4);
+    color: #f1f5f9; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .touch-btn:active, .touch-btn.active {
+    background: rgba(245, 158, 11, 0.32); border-color: var(--amber); color: #fef3c7;
+  }
+  .touch-btn.interact-ready {
+    background: rgba(245, 158, 11, 0.42); border-color: #fde047; color: #fff;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+  }
+
+  /* Modals & Menus */
+  .screen-overlay {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(28, 8, 12, 0.78), rgba(3, 5, 8, 0.96));
+    padding: 18px;
+  }
+  .screen-overlay.hidden { display: none; }
+  .menu-card {
+    width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto;
+    background: rgba(9, 12, 18, 0.94); border: 1px solid rgba(185, 28, 28, 0.45);
+    border-radius: 14px; padding: 26px 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 40px rgba(185, 28, 28, 0.16);
+  }
+  .horror-title {
+    font-size: clamp(26px, 5vw, 40px); font-weight: 900; letter-spacing: 3px;
+    color: #f8fafc; text-transform: uppercase; line-height: 1.05;
+    text-shadow: 0 0 24px rgba(220, 38, 38, 0.65);
+  }
+  .horror-sub {
+    font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
+    color: #f87171; font-weight: 700; margin-top: 6px; margin-bottom: 16px;
+  }
+  .menu-desc {
+    font-size: 13.5px; color: #cbd5e1; line-height: 1.55; margin-bottom: 18px;
+  }
+  .btn-primary {
+    width: 100%; padding: 13px 18px; border-radius: 10px; border: none;
+    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+    color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 1px;
+    text-transform: uppercase; cursor: pointer;
+    box-shadow: 0 6px 22px rgba(185, 28, 28, 0.45);
+    transition: transform 0.12s, filter 0.15s;
+  }
+  .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn-secondary {
+    width: 100%; padding: 10px 14px; border-radius: 9px;
+    background: rgba(30, 41, 59, 0.72); border: 1px solid var(--border);
+    color: #e2e8f0; font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-secondary:hover { background: rgba(51, 65, 85, 0.85); }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+
+  .option-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+  }
+  .opt-box {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px;
+  }
+  .opt-box label {
+    display: block; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 6px;
+  }
+  .opt-box select {
+    width: 100%; background: #0f172a; color: #f1f5f9;
+    border: 1px solid rgba(148,163,184,0.3); border-radius: 6px;
+    padding: 6px 8px; font-size: 13px; font-weight: 600;
+  }
+  .controls-hint {
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-size: 12px; color: #94a3b8; line-height: 1.55;
+  }
+  .controls-hint strong { color: #e2e8f0; }
+
+  /* Blueprint Map Modal */
+  #map-modal .menu-card { max-width: 620px; text-align: center; }
+  #map-canvas {
+    width: 100%; max-width: 560px; height: auto; aspect-ratio: 28 / 24;
+    background: #060a10; border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 8px; margin: 12px 0;
+  }
+  .map-legend {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+    font-size: 11.5px; color: #cbd5e1; margin-bottom: 12px;
+  }
+  .legend-dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px;
+  }
+
+  /* Note Modal */
+  #note-modal .menu-card {
+    max-width: 460px; background: #1c1917; border-color: rgba(214, 211, 209, 0.35);
+  }
+  #note-title { font-size: 16px; color: #fde68a; font-weight: 800; margin-bottom: 10px; }
+  #note-body {
+    font-family: Georgia, 'Times New Roman', serif; font-size: 14.5px;
+    line-height: 1.65; color: #e7e5e4; white-space: pre-line; margin-bottom: 18px;
+  }
+
+  /* Jumpscare flash */
+  #jumpscare-flash {
+    position: fixed; inset: 0; z-index: 28; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.9), rgba(185,28,28,0.85));
+  }
+
+  @media (max-width: 760px) {
+    .hud-top-left { max-width: 225px; padding: 8px 10px; }
+    .obj-text { font-size: 11.5px; }
+    .hud-bottom-left { bottom: 164px; left: 14px; width: 155px; padding: 7px 10px; }
+    #stance-indicator { top: 14px; bottom: auto; left: 50%; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="vignette"></div>
+<div id="danger-overlay"></div>
+<div id="static-overlay"></div>
+<div id="locker-overlay"></div>
+<div id="jumpscare-flash"></div>
+<div id="crosshair"></div>
+<div id="interact-prompt"><span class="key-badge">E</span><span id="interact-text">Interact</span></div>
+<div id="toast"></div>
+
+<!-- In-Game HUD -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="zone-label" id="zone-name">MAIN RECEPTION LOBBY</div>
+    <div class="obj-text" id="objective-text">Find 3 Power Fuses &amp; restore the Generator.</div>
+    <div class="inv-row">
+      <div class="inv-pill" id="pill-fuses">Fuses: 0/3</div>
+      <div class="inv-pill" id="pill-power">Power: OFF</div>
+      <div class="inv-pill" id="pill-key">Exit Key: NO</div>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <button class="hud-icon-btn" id="btn-map" type="button">MAP [M]</button>
+    <button class="hud-icon-btn" id="btn-mute" type="button">SFX: ON</button>
+    <button class="hud-icon-btn" id="btn-pause" type="button">PAUSE</button>
+  </div>
+
+  <div id="stance-indicator">STANDING</div>
+
+  <div class="hud-bottom-left">
+    <div class="bar-row">
+      <div class="bar-label"><span>FLASHLIGHT</span><span id="battery-pct">100%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="battery-bar"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>STAMINA</span><span id="stamina-pct">100%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="stamina-bar"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Touch Controls (Landscape Mobile + Toggleable) -->
+<div id="touch-controls">
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+  <div id="look-zone"></div>
+  <div class="touch-actions">
+    <button class="touch-btn" id="t-interact" type="button">USE<br><span style="font-size:9px;opacity:.75">[E]</span></button>
+    <button class="touch-btn" id="t-flash" type="button">LIGHT<br><span style="font-size:9px;opacity:.75">[F]</span></button>
+    <button class="touch-btn" id="t-sprint" type="button">RUN<br><span style="font-size:9px;opacity:.75">HOLD</span></button>
+    <button class="touch-btn" id="t-crouch" type="button">HIDE<br><span style="font-size:9px;opacity:.75">[C]</span></button>
+  </div>
+</div>
+
+<!-- Main Menu -->
+<div class="screen-overlay" id="menu-screen">
+  <div class="menu-card">
+    <div class="horror-title">WARD 13</div>
+    <div class="horror-sub">Abandoned St. Jude Hospital — 3D Survival Horror</div>
+    <p class="menu-desc">
+      You woke up locked inside the massive abandoned <strong>St. Jude Memorial Hospital</strong>.
+      <strong>Sister Mara</strong> still stalks the dark corridors, surgical theater, morgue, and isolation cells.
+      Find <strong>3 Power Fuses</strong>, restart the <strong>Generator</strong>, grab the <strong>Master Exit Keycard</strong>, and escape through the Main Lobby Gate alive.
+    </p>
+    <div class="option-grid">
+      <div class="opt-box">
+        <label for="sel-difficulty">Difficulty</label>
+        <select id="sel-difficulty">
+          <option value="normal" selected>Normal (Balanced Terror)</option>
+          <option value="nightmare">Nightmare (Relentless Ghost)</option>
+        </select>
+      </div>
+      <div class="opt-box">
+        <label for="sel-controls">Touch Controls</label>
+        <select id="sel-controls">
+          <option value="auto" selected>Auto Detect</option>
+          <option value="on">Always Show</option>
+          <option value="off">Desktop Only</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" id="btn-start" type="button">ENTER THE HOSPITAL</button>
+    <div class="controls-hint">
+      <strong>Desktop:</strong> WASD Move &bull; Click/Drag Mouse Look &bull; Shift Sprint &bull; C Crouch &bull; F Flashlight &bull; E Interact/Hide in Lockers &bull; M Floorplan<br>
+      <strong>Mobile (Landscape):</strong> Left Joystick Move &bull; Right Side Drag Look &bull; Tap Action Buttons<br>
+      <strong>Survival Tip:</strong> Turn off your flashlight and hide inside rusty green lockers when your heartbeat speeds up!
+    </div>
+  </div>
+</div>
+
+<!-- Pause Menu -->
+<div class="screen-overlay hidden" id="pause-screen">
+  <div class="menu-card" style="max-width:420px; text-align:center;">
+    <div class="horror-title" style="font-size:28px;">PAUSED</div>
+    <div class="horror-sub">She is still waiting in the dark...</div>
+    <div style="margin:14px 0; text-align:left;">
+      <div class="opt-box">
+        <label for="sel-sens">Look Sensitivity</label>
+        <select id="sel-sens">
+          <option value="0.7">Low</option>
+          <option value="1.0" selected>Medium</option>
+          <option value="1.45">High</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" id="btn-resume" type="button">RESUME</button>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-restart-pause" type="button">Restart</button>
+      <button class="btn-secondary" id="btn-menu-pause" type="button">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hospital Floorplan Modal -->
+<div class="screen-overlay hidden" id="map-modal">
+  <div class="menu-card">
+    <div class="horror-title" style="font-size:22px; letter-spacing:2px;">HOSPITAL FLOORPLAN</div>
+    <div class="horror-sub" style="margin-bottom:6px;">St. Jude Memorial — Wing Directory</div>
+    <canvas id="map-canvas" width="560" height="480"></canvas>
+    <div class="map-legend">
+      <span><span class="legend-dot" style="background:#38bdf8;"></span>You</span>
+      <span><span class="legend-dot" style="background:#f59e0b;"></span>Fuses</span>
+      <span><span class="legend-dot" style="background:#a855f7;"></span>Generator</span>
+      <span><span class="legend-dot" style="background:#fde047;"></span>Exit Key</span>
+      <span><span class="legend-dot" style="background:#34d399;"></span>Exit Gate / Lockers</span>
+    </div>
+    <button class="btn-secondary" id="btn-close-map" type="button">CLOSE MAP [M]</button>
+  </div>
+</div>
+
+<!-- Lore Note Modal -->
+<div class="screen-overlay hidden" id="note-modal">
+  <div class="menu-card">
+    <div id="note-title">Patient File</div>
+    <div id="note-body"></div>
+    <button class="btn-secondary" id="btn-close-note" type="button">CLOSE NOTE [E]</button>
+  </div>
+</div>
+
+<!-- Game Over / Death Screen -->
+<div class="screen-overlay hidden" id="death-screen">
+  <div class="menu-card" style="max-width:440px; text-align:center;">
+    <div class="horror-title" style="color:#ef4444;">YOU DIED</div>
+    <div class="horror-sub">Sister Mara claimed another patient</div>
+    <p class="menu-desc" id="death-stats">You survived for 00:00 and found 0/3 fuses.</p>
+    <button class="btn-primary" id="btn-retry" type="button">TRY AGAIN</button>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-menu-death" type="button">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Victory Escape Screen -->
+<div class="screen-overlay hidden" id="victory-screen">
+  <div class="menu-card" style="max-width:460px; text-align:center; border-color:rgba(52,211,153,0.6);">
+    <div class="horror-title" style="color:#34d399; text-shadow:0 0 24px rgba(52,211,153,0.5);">ESCAPED!</div>
+    <div class="horror-sub" style="color:#a7f3d0;">You survived Ward 13</div>
+    <p class="menu-desc" id="victory-stats">You restored power and escaped St. Jude Hospital!</p>
+    <button class="btn-primary" style="background:linear-gradient(135deg,#059669,#065f46);" id="btn-play-again" type="button">PLAY AGAIN</button>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-menu-victory" type="button">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================
+  // 1. HOSPITAL FLOORPLAN (28 x 24 grid, 4m per cell = 112m x 96m)
+  // Legend:
+  // '#' = Solid Wall
+  // '.' = Open Corridor / Floor
+  // 'D' = Interactive Door
+  // 'X' = Main Exit Gate (South Lobby)
+  // 'L' = Hiding Locker (facing adjacent open tile)
+  // 'G' = Generator Breaker Panel
+  // 'S' = Player Spawn (Lobby)
+  // =========================================================
+  const MAP_ROWS = [
+    "############################", // 0
+    "#......#.....##.....#......#", // 1  NW: Surgical OR | N: Scrub/Lab | NE: Morgue
+    "#......#.....##.....#......#", // 2
+    "#......D.....##.....D......#", // 3
+    "#......#.....##.....#......#", // 4
+    "###D#####D########D#####D###", // 5  North Corridor Wall
+    "#............L.............#", // 6  Grand North Corridor
+    "#..####D####....####D####..#", // 7
+    "#..#.......#....#.......#..#", // 8  W: ICU Ward A | E: Psych Ward 13
+    "#..#.......#....#.......#..#", // 9
+    "#..D.......#....#.......D..#", // 10
+    "#..#.......#....#.......#..#", // 11
+    "#..####D####....####D####..#", // 12
+    "#......L............L......#", // 13 Central East-West Spine Corridor
+    "#..####D####....####D####..#", // 14
+    "#..#.......#....#.......#..#", // 15 SW: Emergency ER | SE: Director's Office & Generator
+    "#..#.......D....#.......#..#", // 16
+    "#..#.......#....D.......#..#", // 17
+    "#..####D####....####D####..#", // 18
+    "#............##............#", // 19 South Corridor & Pharmacy / Generator Access
+    "#..#L..#.....##.....#..G#..#", // 20 SW: Pharmacy | SE: Generator Room
+    "#..#...D.....##.....D...#..#", // 21
+    "#......#....S.......#......#", // 22 South Lobby & Reception
+    "#############XX#############"  // 23 Main Locked Exit Gate
+  ];
+
+  const CELL = 4.0;
+  const WALL_H = 4.2;
+  const ROWS = MAP_ROWS.length;
+  const COLS = MAP_ROWS[0].length;
+  const HALF_W = (COLS * CELL) / 2;
+  const HALF_H = (ROWS * CELL) / 2;
+
+  function gridToWorld(gx, gz) {
+    return {
+      x: (gx + 0.5) * CELL - HALF_W,
+      z: (gz + 0.5) * CELL - HALF_H
+    };
+  }
+  function worldToGrid(wx, wz) {
+    return {
+      gx: Math.floor((wx + HALF_W) / CELL),
+      gz: Math.floor((wz + HALF_H) / CELL)
+    };
+  }
+
+  function getZoneName(gx, gz) {
+    if (gz >= 19 && gx >= 8 && gx <= 19) return "MAIN RECEPTION LOBBY";
+    if (gz >= 19 && gx < 8) return "PHARMACY & MED STORAGE";
+    if (gz >= 19 && gx > 19) return "GENERATOR & BREAKER ROOM";
+    if (gz <= 4 && gx <= 7) return "SURGICAL OPERATING THEATER";
+    if (gz <= 4 && gx >= 8 && gx <= 13) return "RADIOLOGY & SCRUB LAB";
+    if (gz <= 4 && gx >= 14 && gx <= 20) return "COLD STORAGE ANTEROOM";
+    if (gz <= 4 && gx > 20) return "THE MORGUE & AUTOPSY ROOM";
+    if (gz >= 7 && gz <= 12 && gx <= 11) return "ICU WARD A";
+    if (gz >= 7 && gz <= 12 && gx >= 16) return "PSYCHIATRIC WARD 13";
+    if (gz >= 14 && gz <= 18 && gx <= 11) return "EMERGENCY TRAUMA WARD (ER)";
+    if (gz >= 14 && gz <= 18 && gx >= 16) return "DIRECTOR'S OFFICE WING";
+    if (gz === 6) return "NORTH WING CORRIDOR";
+    if (gz === 13) return "CENTRAL HOSPITAL CORRIDOR";
+    return "ABANDONED CORRIDOR";
+  }
+
+  // =========================================================
+  // 2. PROCEDURAL HORROR AUDIO ENGINE (Web Audio API)
+  // =========================================================
+  class HorrorAudio {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.master = null;
+      this.ambientRunning = false;
+      this.nextHeartbeat = 0;
+      this.nextWhisper = 0;
+      this.nextStep = 0;
+    }
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.75;
+      this.master.connect(this.ctx.destination);
+      this.startAmbience();
+    }
+    setMuted(m) {
+      this.muted = m;
+      if (this.master) this.master.gain.value = m ? 0 : 0.75;
+    }
+    startAmbience() {
+      if (!this.ctx || this.ambientRunning) return;
+      this.ambientRunning = true;
+      // Deep eerie hospital hum / drone
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const filter = this.ctx.createBiquadFilter();
+      osc1.type = 'sawtooth'; osc1.frequency.value = 42;
+      osc2.type = 'triangle'; osc2.frequency.value = 44.3;
+      filter.type = 'lowpass'; filter.frequency.value = 115;
+      gain.gain.value = 0.085;
+      osc1.connect(filter); osc2.connect(filter);
+      filter.connect(gain); gain.connect(this.master);
+      osc1.start(); osc2.start();
+    }
+    playClick(freq = 680) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(180, t + 0.045);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.055);
+    }
+    playFootstep(loud = false) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.08);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = loud ? 520 : 320;
+      const g = this.ctx.createGain();
+      g.gain.value = loud ? 0.22 : 0.09;
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t);
+    }
+    playDoorCreak() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, t);
+      osc.frequency.linearRampToValueAtTime(340, t + 0.22);
+      osc.frequency.linearRampToValueAtTime(125, t + 0.5);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 6;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+      osc.connect(f); f.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.55);
+    }
+    playPickup() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      [440, 587, 880].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.12, t + idx * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.06 + 0.22);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + idx * 0.06); osc.stop(t + idx * 0.06 + 0.24);
+      });
+    }
+    playPowerOn() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(55, t);
+      osc.frequency.exponentialRampToValueAtTime(220, t + 1.1);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 1.35);
+    }
+    playHeartbeat(intensity) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const beat = (delay, vol) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(72, t + delay);
+        osc.frequency.exponentialRampToValueAtTime(32, t + delay + 0.14);
+        g.gain.setValueAtTime(vol * intensity, t + delay);
+        g.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.16);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + delay); osc.stop(t + delay + 0.18);
+      };
+      beat(0, 0.45);
+      beat(0.18, 0.3);
+    }
+    playGhostWhisper(intensity = 0.5) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const dur = 0.9;
+      const bufSize = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(950, t);
+      f.frequency.linearRampToValueAtTime(1600, t + 0.45);
+      f.frequency.linearRampToValueAtTime(600, t + dur);
+      f.Q.value = 9;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.18 * intensity;
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t);
+    }
+    playSpottedSting() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      [210, 223, 466].forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.4, t + 0.55);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.7);
+      });
+    }
+    playJumpscareScream() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      // Multi-layered dissonant horror shriek + distorted noise blast
+      const freqs = [310, 465, 690, 1180, 1490];
+      freqs.forEach((f0, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(f0, t);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 1.55, t + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + 1.25);
+        g.gain.setValueAtTime(0.22, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 1.35);
+      });
+      const bufSize = Math.floor(this.ctx.sampleRate * 1.1);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.5;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t);
+    }
+  }
+
+  // =========================================================
+  // 3. PROCEDURAL CANVAS TEXTURES (Zero external image URLs)
+  // =========================================================
+  function createTexture(drawFn, repeatX = 1, repeatY = 1) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    return tex;
+  }
+
+  function buildTextures() {
+    const floorTex = createTexture((ctx, w, h) => {
+      ctx.fillStyle = '#333a3d';
+      ctx.fillRect(0, 0, w, h);
+      const step = 64;
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const alt = ((x / step) + (y / step)) % 2 === 0;
+          ctx.fillStyle = alt ? '#3a4245' : '#2e3538';
+          ctx.fillRect(x + 1, y + 1, step - 2, step - 2);
+        }
+      }
+      // Grime & cracks
+      for (let i = 0; i < 65; i++) {
+        ctx.fillStyle = `rgba(12, 16, 14, ${0.08 + Math.random() * 0.14})`;
+        ctx.beginPath();
+        ctx.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(15, 18, 20, 0.55)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        let cx = Math.random() * w, cy = Math.random() * h;
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 4; s++) { cx += (Math.random() - 0.5) * 35; cy += (Math.random() - 0.5) * 35; ctx.lineTo(cx, cy); }
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    const wallTex = createTexture((ctx, w, h) => {
+      // Upper dirty off-white hospital paint
+      ctx.fillStyle = '#6c7572';
+      ctx.fillRect(0, 0, w, h * 0.58);
+      // Lower sea-green hospital wainscoting
+      ctx.fillStyle = '#3b4f4a';
+      ctx.fillRect(0, h * 0.58, w, h * 0.42);
+      // Trim rail
+      ctx.fillStyle = '#252f2c';
+      ctx.fillRect(0, h * 0.56, w, 8);
+      // Peeling damp stains
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = `rgba(18, 24, 20, ${0.07 + Math.random() * 0.15})`;
+        ctx.fillRect(Math.random() * w, Math.random() * h, 6 + Math.random() * 24, 14 + Math.random() * 44);
+      }
+      // Subtle vertical water streaks
+      for (let i = 0; i < 18; i++) {
+        const x = Math.random() * w;
+        ctx.fillStyle = 'rgba(10, 14, 12, 0.16)';
+        ctx.fillRect(x, 0, 2 + Math.random() * 4, h * (0.3 + Math.random() * 0.6));
+      }
+    }, 1, 1);
+
+    const ceilingTex = createTexture((ctx, w, h) => {
+      ctx.fillStyle = '#2a2f33';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#191d20';
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= w; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+      }
+      for (let i = 0; i < 20; i++) {
+        ctx.fillStyle = 'rgba(10, 12, 10, 0.2)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }, 1, 1);
+
+    const doorTex = createTexture((ctx, w, h) => {
+      ctx.fillStyle = '#475554';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#1f2928';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, w - 10, h - 10);
+      // Small frosted hospital door window
+      ctx.fillStyle = '#1a272a';
+      ctx.fillRect(w * 0.25, h * 0.12, w * 0.5, h * 0.28);
+      ctx.strokeStyle = '#2b3b3d';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(w * 0.25, h * 0.12, w * 0.5, h * 0.28);
+      // Push plate
+      ctx.fillStyle = '#788487';
+      ctx.fillRect(w * 0.72, h * 0.52, w * 0.14, h * 0.18);
+      // Grime
+      ctx.fillStyle = 'rgba(90, 12, 12, 0.22)';
+      ctx.beginPath(); ctx.arc(w * 0.76, h * 0.6, 18, 0, Math.PI * 2); ctx.fill();
+    });
+
+    const bloodTex = createTexture((ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 110);
+      grad.addColorStop(0, 'rgba(95, 8, 8, 0.9)');
+      grad.addColorStop(0.65, 'rgba(72, 6, 6, 0.65)');
+      grad.addColorStop(1, 'rgba(40, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(128, 128, 110, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 24; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 45 + Math.random() * 75;
+        ctx.fillStyle = 'rgba(85, 6, 6, 0.75)';
+        ctx.beginPath();
+        ctx.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 3 + Math.random() * 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    return { floorTex, wallTex, ceilingTex, doorTex, bloodTex };
+  }
+
+  // =========================================================
+  // 4. LORE NOTES DATA
+  // =========================================================
+  const LORE_NOTES = [
+    {
+      gx: 12, gz: 21,
+      title: "RECEPTION LOG — OCT 13, 1998",
+      body: "Power failed across all wings at 02:14 AM.\nChief Engineer pulled the 3 main fuses to stop the surge and hid them across the hospital:\n- One in the Surgical Operating Theater (North-West)\n- One in the Emergency Trauma Ward (South-West)\n- One inside Psychiatric Ward 13 (East)\n\nDo NOT open the Morgue unless you have to. Sister Mara is still doing her rounds."
+    },
+    {
+      gx: 5, gz: 16,
+      title: "DR. RAO'S ER INCIDENT REPORT",
+      body: "She doesn't walk like a human anymore. Her neck snaps sideways whenever the corridor lights flicker.\n\nIf your flashlight beam hits her, RUN. Turn off your light and climb into one of the green steel lockers before she sees you enter. Hold your breath until the heartbeat fades."
+    },
+    {
+      gx: 4, gz: 2,
+      title: "SURGICAL THEATER NOTE",
+      body: "The lights died mid-operation. When the emergency red bulbs came on, Nurse Mara was standing over the operating table with her jaw unhinged.\n\nThe Master Exit Keycard was on Dr. Sen when he ran toward the Morgue in the North-East corner."
+    },
+    {
+      gx: 24, gz: 2,
+      title: "MORGUE AUTOPSY CLIPBOARD",
+      body: "Body #13 is missing from drawer four.\nThe temperature dropped below freezing. I dropped the Master Exit Keycard somewhere near the autopsy table.\n\nOnce the 3 fuses are in the South-East Generator Room, the Main Lobby Gate will accept the keycard."
+    },
+    {
+      gx: 20, gz: 9,
+      title: "WARD 13 PATIENT SCRIBBLE",
+      body: "SHE HEARS YOU RUNNING.\nSHE SEES YOUR LIGHT.\nCROUCH IN THE DARK.\nDON'T LOOK BACK."
+    }
+  ];
+
+  // =========================================================
+  // 5. MAIN GAME ENGINE STATE
+  // =========================================================
+  const audio = new HorrorAudio();
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    precision: 'highp'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = false; // Fast zero-heat lighting with dynamic flashlight + room lights
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x04070a);
+  scene.fog = new THREE.FogExp2(0x04070a, 0.048);
+
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 75);
+  scene.add(camera);
+
+  // Clean eye-friendly moonlight/ambient fill + strong flashlight
+  const hemiLight = new THREE.HemisphereLight(0x3a4f66, 0x121820, 0.48);
+  scene.add(hemiLight);
+
+  const flashlight = new THREE.SpotLight(0xfff7e6, 2.8, 30, Math.PI / 4.2, 0.48, 1.35);
+  flashlight.position.set(0.18, -0.14, 0.05);
+  const flashTarget = new THREE.Object3D();
+  flashTarget.position.set(0, -0.05, -10);
+  camera.add(flashlight);
+  camera.add(flashTarget);
+  flashlight.target = flashTarget;
+
+  // Subtle close fill light around player so immediate walls are readable even when flashlight is off
+  const playerAura = new THREE.PointLight(0x4b6a88, 0.42, 6.5, 2.0);
+  camera.add(playerAura);
+
+  const textures = buildTextures();
+
+  // Dynamic world collections
+  let worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  const solidCells = new Set(); // "gx,gz"
+  const doors = [];
+  const lockers = [];
+  const pickups = []; // fuses, keycard, batteries, notes
+  const propBoxes = []; // {minX, maxX, minZ, maxZ}
+  const corridorLights = [];
+  let generatorObj = null;
+  let exitGateObj = null;
+  let exitBeaconLight = null;
+  let ghost = null;
+
+  // Game runtime state
+  const state = {
+    mode: 'menu', // menu | playing | paused | map | note | jumpscare | dead | victory
+    difficulty: 'normal',
+    sensitivity: 1.0,
+    touchSetting: 'auto',
+    elapsed: 0,
+    fusesFound: 0,
+    powerRestored: false,
+    hasKeycard: false,
+    flashlightOn: true,
+    battery: 100,
+    stamina: 100,
+    crouching: false,
+    sprinting: false,
+    hiding: false,
+    currentLocker: null,
+    preHidePos: new THREE.Vector3(),
+    yaw: 0, // Facing north into hospital (-Z)
+    pitch: 0,
+    playerPos: new THREE.Vector3(),
+    bobTimer: 0,
+    jumpscareTimer: 0,
+    activeInteract: null,
+    visitedCells: new Set()
+  };
+
+  // Input state
+  const keys = {};
+  const touchInput = {
+    moveX: 0, moveY: 0,
+    joyId: null, joyCenterX: 0, joyCenterY: 0,
+    lookId: null, lastLookX: 0, lastLookY: 0,
+    sprinting: false
+  };
+  let mouseDragging = false;
+  let lastMouseX = 0, lastMouseY = 0;
+
+  // =========================================================
+  // 6. BUILD MASSIVE ABANDONED HOSPITAL 3D WORLD
+  // =========================================================
+  function clearWorld() {
+    while (worldGroup.children.length > 0) {
+      worldGroup.remove(worldGroup.children[0]);
+    }
+    solidCells.clear();
+    doors.length = 0;
+    lockers.length = 0;
+    pickups.length = 0;
+    propBoxes.length = 0;
+    corridorLights.length = 0;
+    generatorObj = null;
+    exitGateObj = null;
+    exitBeaconLight = null;
+    ghost = null;
+  }
+
+  function addPropCollider(x, z, halfW, halfD) {
+    propBoxes.push({ minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD });
+  }
+
+  function buildHospital() {
+    clearWorld();
+
+    // Shared materials
+    const wallMat = new THREE.MeshLambertMaterial({ map: textures.wallTex });
+    const floorMat = new THREE.MeshLambertMaterial({ map: textures.floorTex });
+    const ceilMat = new THREE.MeshLambertMaterial({ map: textures.ceilingTex });
+    const doorMat = new THREE.MeshLambertMaterial({ map: textures.doorTex });
+    const rustMat = new THREE.MeshLambertMaterial({ color: 0x3f4742 });
+    const lockerMat = new THREE.MeshLambertMaterial({ color: 0x2d4a3e });
+    const bedFrameMat = new THREE.MeshLambertMaterial({ color: 0x525a5e });
+    const sheetMat = new THREE.MeshLambertMaterial({ color: 0x8d8b80 });
+    const steelMat = new THREE.MeshLambertMaterial({ color: 0x6f7c85 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x4a382c });
+    const bloodMat = new THREE.MeshBasicMaterial({ map: textures.bloodTex, transparent: true, depthWrite: false });
+
+    // Giant Floor & Ceiling Planes
+    const totalW = COLS * CELL;
+    const totalH = ROWS * CELL;
+    textures.floorTex.repeat.set(COLS, ROWS);
+    textures.ceilingTex.repeat.set(COLS, ROWS);
+
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(totalW, totalH), floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    worldGroup.add(floorMesh);
+
+    const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(totalW, totalH), ceilMat);
+    ceilMesh.rotation.x = Math.PI / 2;
+    ceilMesh.position.y = WALL_H;
+    worldGroup.add(ceilMesh);
+
+    // Instanced Walls for silky-smooth performance!
+    const wallPositions = [];
+    for (let gz = 0; gz < ROWS; gz++) {
+      for (let gx = 0; gx < COLS; gx++) {
+        const ch = MAP_ROWS[gz][gx];
+        const wpos = gridToWorld(gx, gz);
+
+        if (ch === '#') {
+          solidCells.add(`${gx},${gz}`);
+          wallPositions.push(wpos);
+        } else if (ch === 'X') {
+          solidCells.add(`${gx},${gz}`);
+          if (!exitGateObj) {
+            // Double steel security exit gate at gx=13.5, gz=23
+            const gateGroup = new THREE.Group();
+            const center = gridToWorld(13.5, 23);
+            gateGroup.position.set(center.x, 0, center.z - CELL * 0.35);
+
+            const gateMesh = new THREE.Mesh(new THREE.BoxGeometry(CELL * 2, WALL_H, 0.35), steelMat);
+            gateMesh.position.y = WALL_H / 2;
+            gateGroup.add(gateMesh);
+
+            // Illuminated EXIT sign
+            const signMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const sign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.2), signMat);
+            sign.position.set(0, 3.35, -0.25);
+            gateGroup.add(sign);
+
+            exitBeaconLight = new THREE.PointLight(0xef4444, 1.4, 14, 1.8);
+            exitBeaconLight.position.set(0, 3.1, -0.8);
+            gateGroup.add(exitBeaconLight);
+
+            worldGroup.add(gateGroup);
+            exitGateObj = {
+              group: gateGroup,
+              signMat,
+              x: center.x,
+              z: center.z - CELL * 0.7
+            };
+          }
+        } else if (ch === 'D') {
+          // Determine orientation: if walls are left/right, door spans X; else spans Z
+          const wallLeft = gx > 0 && MAP_ROWS[gz][gx - 1] === '#';
+          const wallRight = gx < COLS - 1 && MAP_ROWS[gz][gx + 1] === '#';
+          const horizontal = wallLeft || wallRight;
+
+          const pivot = new THREE.Group();
+          const doorW = CELL * 0.92;
+          const doorH = 3.1;
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.18), doorMat);
+          mesh.position.set(doorW / 2, doorH / 2, 0);
+          pivot.add(mesh);
+
+          // Upper transom wall above door
+          const transom = new THREE.Mesh(
+            new THREE.BoxGeometry(horizontal ? CELL : 0.3, WALL_H - doorH, horizontal ? 0.3 : CELL),
+            wallMat
+          );
+          transom.position.set(wpos.x, doorH + (WALL_H - doorH) / 2, wpos.z);
+          worldGroup.add(transom);
+
+          if (horizontal) {
+            pivot.position.set(wpos.x - doorW / 2, 0, wpos.z);
+          } else {
+            pivot.position.set(wpos.x, 0, wpos.z - doorW / 2);
+            pivot.rotation.y = -Math.PI / 2;
+          }
+          worldGroup.add(pivot);
+          doors.push({
+            gx, gz,
+            x: wpos.x, z: wpos.z,
+            pivot,
+            baseRot: pivot.rotation.y,
+            open: false,
+            angle: 0,
+            targetAngle: 0
+          });
+        } else if (ch === 'L') {
+          // Hiding Locker placed against nearest wall
+          const lockerGroup = new THREE.Group();
+          let rotY = 0;
+          let offX = 0, offZ = 0;
+          if (gz > 0 && MAP_ROWS[gz - 1][gx] === '#') { rotY = 0; offZ = -1.35; }
+          else if (gz < ROWS - 1 && MAP_ROWS[gz + 1][gx] === '#') { rotY = Math.PI; offZ = 1.35; }
+          else if (gx > 0 && MAP_ROWS[gz][gx - 1] === '#') { rotY = Math.PI / 2; offX = -1.35; }
+          else { rotY = -Math.PI / 2; offX = 1.35; }
+
+          const lx = wpos.x + offX;
+          const lz = wpos.z + offZ;
+          lockerGroup.position.set(lx, 0, lz);
+          lockerGroup.rotation.y = rotY;
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.5, 0.95), lockerMat);
+          body.position.y = 1.25;
+          lockerGroup.add(body);
+
+          // Vents & handle
+          const ventMat = new THREE.MeshBasicMaterial({ color: 0x0b1210 });
+          for (let v = 0; v < 3; v++) {
+            const vent = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.04), ventMat);
+            vent.position.set(0, 1.95 - v * 0.14, 0.48);
+            lockerGroup.add(vent);
+          }
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), steelMat);
+          handle.position.set(0.38, 1.25, 0.49);
+          lockerGroup.add(handle);
+
+          worldGroup.add(lockerGroup);
+          addPropCollider(lx, lz, 0.6, 0.52);
+          lockers.push({
+            gx, gz,
+            x: lx, z: lz,
+            facingYaw: rotY,
+            exitX: wpos.x,
+            exitZ: wpos.z
+          });
+        } else if (ch === 'G') {
+          // Generator Breaker Box in SE Generator Room
+          const gGroup = new THREE.Group();
+          gGroup.position.set(wpos.x + 1.1, 0, wpos.z);
+
+          const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.4), rustMat);
+          cabinet.position.y = 1.15;
+          gGroup.add(cabinet);
+
+          const ledMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.25, 0.55), ledMat);
+          led.position.set(-0.62, 1.65, 0);
+          gGroup.add(led);
+
+          const gLight = new THREE.PointLight(0xf59e0b, 1.1, 10, 2);
+          gLight.position.set(-1.0, 1.9, 0);
+          gGroup.add(gLight);
+
+          worldGroup.add(gGroup);
+          addPropCollider(wpos.x + 1.1, wpos.z, 0.7, 0.8);
+          generatorObj = {
+            x: wpos.x + 0.2,
+            z: wpos.z,
+            gx, gz,
+            ledMat,
+            light: gLight
+          };
+        } else if (ch === 'S') {
+          state.playerPos.set(wpos.x, 1.72, wpos.z);
+        }
+      }
+    }
+
+    // Build InstancedMesh for all walls
+    const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+    const wallInst = new THREE.InstancedMesh(wallGeo, wallMat, wallPositions.length);
+    const dummy = new THREE.Object3D();
+    wallPositions.forEach((p, idx) => {
+      dummy.position.set(p.x, WALL_H / 2, p.z);
+      dummy.updateMatrix();
+      wallInst.setMatrixAt(idx, dummy.matrix);
+    });
+    wallInst.instanceMatrix.needsUpdate = true;
+    worldGroup.add(wallInst);
+
+    // =========================================================
+    // HOSPITAL PROPS & ATMOSPHERE (Beds, Tables, Morgue, Blood, Lights)
+    // =========================================================
+    function addHospitalBed(gx, gz, rotY = 0) {
+      const p = gridToWorld(gx, gz);
+      const g = new THREE.Group();
+      g.position.set(p.x, 0, p.z);
+      g.rotation.y = rotY;
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.28, 2.2), sheetMat);
+      mattress.position.y = 0.72;
+      g.add(mattress);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 2.3), bedFrameMat);
+      frame.position.y = 0.52;
+      g.add(frame);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.25, 0.1), bedFrameMat);
+      head.position.set(0, 0.65, -1.12);
+      g.add(head);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.9, 0.1), bedFrameMat);
+      foot.position.set(0, 0.45, 1.12);
+      g.add(foot);
+      worldGroup.add(g);
+      const hw = Math.abs(Math.sin(rotY)) > 0.5 ? 1.15 : 0.62;
+      const hd = Math.abs(Math.sin(rotY)) > 0.5 ? 0.62 : 1.15;
+      addPropCollider(p.x, p.z, hw, hd);
+    }
+
+    function addTable(gx, gz, mat, w = 2.1, d = 1.0, h = 0.9) {
+      const p = gridToWorld(gx, gz);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), mat);
+      top.position.set(p.x, h, p.z);
+      worldGroup.add(top);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.75, h, d * 0.65), bedFrameMat);
+      base.position.set(p.x, h / 2, p.z);
+      worldGroup.add(base);
+      addPropCollider(p.x, p.z, w * 0.52, d * 0.52);
+    }
+
+    // Reception Desk in Lobby
+    addTable(10, 21, woodMat, 2.8, 1.1, 1.05);
+    // ICU Ward A beds
+    addHospitalBed(5, 9, 0);
+    addHospitalBed(8, 9, 0);
+    addHospitalBed(5, 11, Math.PI);
+    // ER Trauma beds
+    addHospitalBed(5, 15, Math.PI / 2);
+    addHospitalBed(9, 15, Math.PI / 2);
+    // Surgical Operating Table (NW)
+    addTable(3, 2, steelMat, 2.3, 1.1, 0.95);
+    // Overhead surgical lamp
+    const orPos = gridToWorld(3, 2);
+    const orLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 0.25, 12), steelMat);
+    orLamp.position.set(orPos.x, 3.1, orPos.z);
+    worldGroup.add(orLamp);
+
+    // Morgue Autopsy Table (NE) + Steel Body Drawers
+    addTable(24, 2, steelMat, 2.2, 1.05, 0.92);
+    const morgueWall = gridToWorld(26, 2);
+    const drawerBank = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 5.2), steelMat);
+    drawerBank.position.set(morgueWall.x + 1.2, 1.3, morgueWall.z);
+    worldGroup.add(drawerBank);
+
+    // Psych Ward 13 beds & Director's desk
+    addHospitalBed(18, 9, 0);
+    addHospitalBed(21, 11, Math.PI);
+    addTable(20, 16, woodMat, 2.2, 1.1, 0.88);
+
+    // Creepy blood splatters in key corridors & rooms
+    const bloodSpots = [
+      [13, 19], [14, 13], [3, 2], [24, 2], [19, 9], [7, 16], [13, 6], [6, 6]
+    ];
+    bloodSpots.forEach(([bx, bz]) => {
+      const p = gridToWorld(bx, bz);
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), bloodMat);
+      decal.rotation.x = -Math.PI / 2;
+      decal.rotation.z = Math.random() * Math.PI * 2;
+      decal.position.set(p.x + (Math.random() - 0.5), 0.02, p.z + (Math.random() - 0.5));
+      worldGroup.add(decal);
+    });
+
+    // Strategic Atmospheric Wing Lights (Pooled, flickering)
+    const lightDefs = [
+      { gx: 13, gz: 21, color: 0x7aa6b8, int: 0.95, dist: 18, flicker: false }, // Lobby
+      { gx: 13, gz: 13, color: 0x8bb8a8, int: 0.85, dist: 19, flicker: true },  // Central Corridor
+      { gx: 13, gz: 6,  color: 0x8bb8a8, int: 0.85, dist: 19, flicker: true },  // North Corridor
+      { gx: 3,  gz: 2,  color: 0x4fd1c5, int: 1.05, dist: 16, flicker: true },  // Surgical OR
+      { gx: 24, gz: 2,  color: 0x60a5fa, int: 0.95, dist: 16, flicker: false }, // Cold Morgue
+      { gx: 7,  gz: 10, color: 0x94a3b8, int: 0.75, dist: 15, flicker: true },  // ICU
+      { gx: 19, gz: 10, color: 0xd97706, int: 0.72, dist: 15, flicker: true },  // Ward 13
+      { gx: 7,  gz: 16, color: 0x93c5fd, int: 0.75, dist: 15, flicker: false }  // ER
+    ];
+    const fixtureMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
+    lightDefs.forEach((ld) => {
+      const p = gridToWorld(ld.gx, ld.gz);
+      const fix = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.35), fixtureMat);
+      fix.position.set(p.x, WALL_H - 0.08, p.z);
+      worldGroup.add(fix);
+      const pl = new THREE.PointLight(ld.color, ld.int, ld.dist, 1.8);
+      pl.position.set(p.x, WALL_H - 0.45, p.z);
+      worldGroup.add(pl);
+      corridorLights.push({ light: pl, baseInt: ld.int, flicker: ld.flicker, phase: Math.random() * 10 });
+    });
+
+    // =========================================================
+    // COLLECTIBLES: 3 FUSES, 1 MASTER KEYCARD, BATTERIES, LORE NOTES
+    // =========================================================
+    function spawnPickup(type, gx, gz, label, extra = {}) {
+      const p = gridToWorld(gx, gz);
+      const g = new THREE.Group();
+      g.position.set(p.x, extra.y || 1.05, p.z);
+
+      if (type === 'fuse') {
+        const cyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 0.48, 12),
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+        );
+        const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.09, 12), steelMat);
+        cap1.position.y = 0.22;
+        const cap2 = cap1.clone(); cap2.position.y = -0.22;
+        g.add(cyl, cap1, cap2);
+      } else if (type === 'keycard') {
+        const card = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.04, 0.24),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        g.add(card);
+      } else if (type === 'battery') {
+        const bat = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.1, 0.1, 0.32, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        g.add(bat);
+      } else if (type === 'note') {
+        const paper = new THREE.Mesh(
+          new THREE.BoxGeometry(0.34, 0.02, 0.44),
+          new THREE.MeshBasicMaterial({ color: 0xe7e5e4 })
+        );
+        g.add(paper);
+      }
+
+      worldGroup.add(g);
+      pickups.push({
+        type, gx, gz,
+        x: p.x, z: p.z,
+        baseY: extra.y || 1.05,
+        label,
+        mesh: g,
+        collected: false,
+        extra
+      });
+    }
+
+    // 3 Power Fuses (Surgical OR, Emergency Trauma Ward, Psych Ward 13)
+    spawnPickup('fuse', 3, 2, 'Power Fuse (Surgical OR)', { y: 1.15 });
+    spawnPickup('fuse', 7, 17, 'Power Fuse (ER Ward)', { y: 0.95 });
+    spawnPickup('fuse', 21, 9, 'Power Fuse (Ward 13)', { y: 0.95 });
+
+    // Master Exit Keycard (Morgue)
+    spawnPickup('keycard', 24, 2, 'Master Exit Keycard', { y: 1.1 });
+
+    // Spare Flashlight Batteries
+    spawnPickup('battery', 4, 21, 'Flashlight Battery (+50%)', { y: 0.95 });
+    spawnPickup('battery', 8, 11, 'Flashlight Battery (+50%)', { y: 0.95 });
+    spawnPickup('battery', 20, 16, 'Flashlight Battery (+50%)', { y: 1.02 });
+    spawnPickup('battery', 10, 2, 'Flashlight Battery (+50%)', { y: 0.95 });
+
+    // Horror Lore Notes
+    LORE_NOTES.forEach((n) => {
+      spawnPickup('note', n.gx, n.gz, `Read: ${n.title}`, { y: 0.98, title: n.title, body: n.body });
+    });
+
+    // =========================================================
+    // BUILD TERRIFYING 3D HORROR GHOST ("SISTER MARA")
+    // =========================================================
+    buildGhost();
+  }
+
+  function buildGhost() {
+    const gRoot = new THREE.Group();
+
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xc2c8c4, emissive: 0x1a1e1c });
+    const gownMat = new THREE.MeshLambertMaterial({ color: 0x45494a, emissive: 0x0d0606 });
+    const bloodStainMat = new THREE.MeshLambertMaterial({ color: 0x5c0a0a, emissive: 0x1f0202 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x09090b });
+    const voidMat = new THREE.MeshBasicMaterial({ color: 0x020203 });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+
+    // Tattered floating hospital gown body
+    const torso = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.72, 10), gownMat);
+    torso.position.y = 1.05;
+    gRoot.add(torso);
+
+    // Blood stain across chest/apron
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.72, 0.32), bloodStainMat);
+    apron.position.set(0, 1.32, 0.14);
+    gRoot.add(apron);
+
+    // Head Group (for unnatural twitching!)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.02, 0.04);
+
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), skinMat);
+    skull.scale.set(0.88, 1.18, 0.95);
+    headGroup.add(skull);
+
+    // Hollow pitch-black eye sockets + eerie red pinpoint pupils
+    const leftSock = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), voidMat);
+    leftSock.position.set(-0.08, 0.04, 0.19);
+    const rightSock = leftSock.clone();
+    rightSock.position.x = 0.08;
+    headGroup.add(leftSock, rightSock);
+
+    const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeGlowMat);
+    leftPupil.position.set(-0.08, 0.04, 0.25);
+    const rightPupil = leftPupil.clone();
+    rightPupil.position.x = 0.08;
+    headGroup.add(leftPupil, rightPupil);
+
+    // Unhinged screaming jaw
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.16), voidMat);
+    jaw.position.set(0, -0.14, 0.17);
+    headGroup.add(jaw);
+
+    // Long tangled black hair curtains
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, 0.26), hairMat);
+    hairBack.position.set(0, -0.12, -0.1);
+    headGroup.add(hairBack);
+    const hairL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.65, 0.22), hairMat);
+    hairL.position.set(-0.21, -0.1, 0.04);
+    const hairR = hairL.clone(); hairR.position.x = 0.21;
+    headGroup.add(hairL, hairR);
+
+    // Tattered nurse cap
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.16), gownMat);
+    cap.position.set(0, 0.29, -0.02);
+    cap.rotation.z = 0.14;
+    headGroup.add(cap);
+
+    gRoot.add(headGroup);
+
+    // Elongated skeletal arms with claws
+    const makeArm = (side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.34, 1.72, 0.05);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.95, 7), skinMat);
+      upper.position.set(0, -0.42, 0.22);
+      upper.rotation.x = -0.65;
+      armPivot.add(upper);
+
+      // 3 long bony claws
+      for (let c = -1; c <= 1; c++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.24, 5), voidMat);
+        claw.position.set(c * 0.04, -0.82, 0.56);
+        claw.rotation.x = Math.PI * 0.68;
+        armPivot.add(claw);
+      }
+      return armPivot;
+    };
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+    gRoot.add(leftArm, rightArm);
+
+    // Eerie crimson aura light on the ghost
+    const ghostLight = new THREE.PointLight(0xdc2626, 1.25, 11, 1.9);
+    ghostLight.position.set(0, 1.9, 0.35);
+    gRoot.add(ghostLight);
+
+    // Start Sister Mara in the North Wing Corridor
+    const startP = gridToWorld(14, 6);
+    gRoot.position.set(startP.x, 0, startP.z);
+    worldGroup.add(gRoot);
+
+    const patrolWaypoints = [
+      { gx: 13, gz: 6 },
+      { gx: 4, gz: 2 },
+      { gx: 7, gz: 10 },
+      { gx: 13, gz: 13 },
+      { gx: 20, gz: 10 },
+      { gx: 24, gz: 2 },
+      { gx: 7, gz: 16 },
+      { gx: 19, gz: 16 },
+      { gx: 13, gz: 19 }
+    ];
+
+    ghost = {
+      root: gRoot,
+      headGroup,
+      jaw,
+      leftArm,
+      rightArm,
+      light: ghostLight,
+      pos: gRoot.position,
+      state: 'patrol', // patrol | investigate | chase | search
+      target: { gx: 4, gz: 2 },
+      path: [],
+      pathTimer: 0,
+      searchTimer: 0,
+      twitchTimer: 0,
+      waypointIdx: 0,
+      waypoints: patrolWaypoints,
+      spottedCooldown: 0
+    };
+  }
+
+  // =========================================================
+  // 7. COLLISION & GRID PATHFINDING (BFS)
+  // =========================================================
+  function isCellBlocked(gx, gz, forGhost = false) {
+    if (gx < 0 || gz < 0 || gx >= COLS || gz >= ROWS) return true;
+    if (solidCells.has(`${gx},${gz}`)) return true;
+    if (!forGhost) {
+      // Closed doors block player
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        if (d.gx === gx && d.gz === gz && !d.open) return true;
+      }
+    }
+    return false;
+  }
+
+  function resolvePlayerMove(nextX, nextZ) {
+    const r = 0.52;
+    let x = state.playerPos.x;
+    let z = state.playerPos.z;
+
+    const collides = (tx, tz) => {
+      const checks = [
+        [tx - r, tz - r], [tx + r, tz - r],
+        [tx - r, tz + r], [tx + r, tz + r]
+      ];
+      for (let i = 0; i < checks.length; i++) {
+        const g = worldToGrid(checks[i][0], checks[i][1]);
+        if (isCellBlocked(g.gx, g.gz, false)) return true;
+      }
+      for (let i = 0; i < propBoxes.length; i++) {
+        const b = propBoxes[i];
+        if (tx + r > b.minX && tx - r < b.maxX && tz + r > b.minZ && tz - r < b.maxZ) return true;
+      }
+      return false;
+    };
+
+    if (!collides(nextX, z)) x = nextX;
+    if (!collides(x, nextZ)) z = nextZ;
+    state.playerPos.x = x;
+    state.playerPos.z = z;
+  }
+
+  function hasLineOfSight(x1, z1, x2, z2) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const dist = Math.hypot(dx, dz);
+    const steps = Math.ceil(dist / 0.8);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const g = worldToGrid(x1 + dx * t, z1 + dz * t);
+      if (isCellBlocked(g.gx, g.gz, false)) return false;
+    }
+    return true;
+  }
+
+  function computePath(startG, endG) {
+    if (startG.gx === endG.gx && startG.gz === endG.gz) return [];
+    const queue = [startG];
+    const cameFrom = new Map();
+    const key = (g) => `${g.gx},${g.gz}`;
+    cameFrom.set(key(startG), null);
+
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    let found = false;
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.gx === endG.gx && cur.gz === endG.gz) { found = true; break; }
+      for (let i = 0; i < 4; i++) {
+        const nx = cur.gx + dirs[i][0];
+        const nz = cur.gz + dirs[i][1];
+        const nk = `${nx},${nz}`;
+        if (!cameFrom.has(nk) && !isCellBlocked(nx, nz, true)) {
+          cameFrom.set(nk, cur);
+          queue.push({ gx: nx, gz: nz });
+        }
+      }
+    }
+    if (!found) return [];
+    const path = [];
+    let cur = endG;
+    while (cur && !(cur.gx === startG.gx && cur.gz === startG.gz)) {
+      path.push(cur);
+      cur = cameFrom.get(key(cur));
+    }
+    path.reverse();
+    return path;
+  }
+
+  // =========================================================
+  // 8. UI HELPERS & HUD UPDATES
+  // =========================================================
+  const elHud = document.getElementById('hud');
+  const elCrosshair = document.getElementById('crosshair');
+  const elPrompt = document.getElementById('interact-prompt');
+  const elPromptText = document.getElementById('interact-text');
+  const elToast = document.getElementById('toast');
+  const elZone = document.getElementById('zone-name');
+  const elObj = document.getElementById('objective-text');
+  const elPillFuses = document.getElementById('pill-fuses');
+  const elPillPower = document.getElementById('pill-power');
+  const elPillKey = document.getElementById('pill-key');
+  const elBatBar = document.getElementById('battery-bar');
+  const elBatPct = document.getElementById('battery-pct');
+  const elStamBar = document.getElementById('stamina-bar');
+  const elStamPct = document.getElementById('stamina-pct');
+  const elStance = document.getElementById('stance-indicator');
+  const elDanger = document.getElementById('danger-overlay');
+  const elStatic = document.getElementById('static-overlay');
+  const elLockerOverlay = document.getElementById('locker-overlay');
+  const elTouchControls = document.getElementById('touch-controls');
+  const elTouchInteract = document.getElementById('t-interact');
+
+  let toastTimer = null;
+  function showToast(msg, danger = false) {
+    elToast.textContent = msg;
+    elToast.className = danger ? 'show danger' : 'show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { elToast.className = ''; }, 3400);
+  }
+
+  function updateObjectiveHUD() {
+    elPillFuses.textContent = `Fuses: ${state.fusesFound}/3`;
+    elPillFuses.className = state.fusesFound >= 3 ? 'inv-pill done' : 'inv-pill';
+    elPillPower.textContent = state.powerRestored ? 'Power: ON' : 'Power: OFF';
+    elPillPower.className = state.powerRestored ? 'inv-pill done' : 'inv-pill';
+    elPillKey.textContent = state.hasKeycard ? 'Exit Key: YES' : 'Exit Key: NO';
+    elPillKey.className = state.hasKeycard ? 'inv-pill done' : 'inv-pill';
+
+    if (state.fusesFound < 3) {
+      elObj.textContent = `Find ${3 - state.fusesFound} more Power Fuse(s) (OR, ER, Ward 13).`;
+    } else if (!state.powerRestored) {
+      elObj.textContent = 'Insert the 3 Fuses at the SE Generator Room!';
+    } else if (!state.hasKeycard) {
+      elObj.textContent = 'Grab the Master Exit Keycard from the NE Morgue!';
+    } else {
+      elObj.textContent = 'RUN TO THE MAIN LOBBY EXIT GATE & ESCAPE!';
+    }
+  }
+
+  function updateTouchVisibility() {
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const show = state.mode === 'playing' && (
+      state.touchSetting === 'on' || (state.touchSetting === 'auto' && isTouch)
+    );
+    elTouchControls.style.display = show ? 'block' : 'none';
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  // =========================================================
+  // 9. INTERACTION SYSTEM (Doors, Pickups, Lockers, Generator, Exit)
+  // =========================================================
+  function findNearestInteractable() {
+    if (state.hiding) {
+      return { type: 'exit_locker', label: 'Exit Locker' };
+    }
+    const px = state.playerPos.x;
+    const pz = state.playerPos.z;
+    let best = null;
+    let bestDist = 3.1;
+
+    // Pickups
+    for (let i = 0; i < pickups.length; i++) {
+      const it = pickups[i];
+      if (it.collected) continue;
+      const d = Math.hypot(it.x - px, it.z - pz);
+      if (d < bestDist) { bestDist = d; best = { type: 'pickup', ref: it, label: it.label }; }
+    }
+    // Doors
+    for (let i = 0; i < doors.length; i++) {
+      const dr = doors[i];
+      const d = Math.hypot(dr.x - px, dr.z - pz);
+      if (d < 3.0 && d < bestDist) {
+        bestDist = d;
+        best = { type: 'door', ref: dr, label: dr.open ? 'Close Door' : 'Open Door' };
+      }
+    }
+    // Lockers
+    for (let i = 0; i < lockers.length; i++) {
+      const lk = lockers[i];
+      const d = Math.hypot(lk.x - px, lk.z - pz);
+      if (d < 2.7 && d < bestDist) {
+        bestDist = d;
+        best = { type: 'locker', ref: lk, label: 'Hide Inside Locker' };
+      }
+    }
+    // Generator
+    if (generatorObj) {
+      const d = Math.hypot(generatorObj.x - px, generatorObj.z - pz);
+      if (d < 3.1 && d < bestDist) {
+        bestDist = d;
+        const lbl = state.powerRestored
+          ? 'Generator Running'
+          : (state.fusesFound >= 3 ? 'Insert 3 Fuses & Restore Power' : `Generator (Need ${3 - state.fusesFound} more Fuses)`);
+        best = { type: 'generator', ref: generatorObj, label: lbl };
+      }
+    }
+    // Exit Gate
+    if (exitGateObj) {
+      const d = Math.hypot(exitGateObj.x - px, exitGateObj.z - pz);
+      if (d < 3.6 && d < bestDist) {
+        bestDist = d;
+        let lbl = 'Main Exit Gate (Locked — Restore Power & Find Keycard)';
+        if (state.powerRestored && state.hasKeycard) lbl = 'UNLOCK GATE & ESCAPE!';
+        else if (state.powerRestored) lbl = 'Exit Gate Powered — Need Master Keycard (Morgue)';
+        best = { type: 'exit', ref: exitGateObj, label: lbl };
+      }
+    }
+    return best;
+  }
+
+  function triggerInteract() {
+    if (state.mode === 'note') {
+      closeNoteModal();
+      return;
+    }
+    if (state.mode !== 'playing') return;
+    const act = state.activeInteract;
+    if (!act) return;
+
+    if (act.type === 'exit_locker') {
+      state.hiding = false;
+      state.playerPos.copy(state.preHidePos);
+      elLockerOverlay.style.display = 'none';
+      audio.playDoorCreak();
+      showToast('Stepped out of locker.');
+      return;
+    }
+
+    if (act.type === 'locker') {
+      state.preHidePos.copy(state.playerPos);
+      state.hiding = true;
+      state.currentLocker = act.ref;
+      state.playerPos.set(act.ref.x, 1.55, act.ref.z);
+      state.yaw = act.ref.facingYaw;
+      state.pitch = 0;
+      state.flashlightOn = false;
+      flashlight.intensity = 0;
+      elLockerOverlay.style.display = 'block';
+      audio.playDoorCreak();
+      showToast('Hiding inside locker — stay quiet!');
+      return;
+    }
+
+    if (act.type === 'door') {
+      const dr = act.ref;
+      dr.open = !dr.open;
+      dr.targetAngle = dr.open ? Math.PI * 0.56 : 0;
+      audio.playDoorCreak();
+      // Noise alerts ghost if within 22m
+      if (ghost && ghost.state !== 'chase') {
+        const gd = Math.hypot(ghost.pos.x - dr.x, ghost.pos.z - dr.z);
+        if (gd < 24) {
+          ghost.state = 'investigate';
+          ghost.target = { gx: dr.gx, gz: dr.gz };
+          ghost.pathTimer = 0;
+        }
+      }
+      return;
+    }
+
+    if (act.type === 'pickup') {
+      const it = act.ref;
+      if (it.type === 'note') {
+        document.getElementById('note-title').textContent = it.extra.title;
+        document.getElementById('note-body').textContent = it.extra.body;
+        document.getElementById('note-modal').classList.remove('hidden');
+        state.mode = 'note';
+        if (document.pointerLockElement) document.exitPointerLock();
+        audio.playClick(500);
+        return;
+      }
+      it.collected = true;
+      it.mesh.visible = false;
+      audio.playPickup();
+      if (it.type === 'fuse') {
+        state.fusesFound++;
+        showToast(`Collected Power Fuse (${state.fusesFound}/3)!`);
+      } else if (it.type === 'keycard') {
+        state.hasKeycard = true;
+        showToast('Got the Master Exit Keycard!');
+      } else if (it.type === 'battery') {
+        state.battery = Math.min(100, state.battery + 50);
+        showToast('Flashlight Battery recharged +50%!');
+      }
+      updateObjectiveHUD();
+      return;
+    }
+
+    if (act.type === 'generator') {
+      if (state.powerRestored) {
+        showToast('Generator is already humming at full power.');
+        return;
+      }
+      if (state.fusesFound < 3) {
+        audio.playClick(220);
+        showToast(`Need ${3 - state.fusesFound} more Power Fuse(s)!`, true);
+        return;
+      }
+      state.powerRestored = true;
+      generatorObj.ledMat.color.setHex(0x34d399);
+      generatorObj.light.color.setHex(0x34d399);
+      exitGateObj.signMat.color.setHex(0x34d399);
+      exitBeaconLight.color.setHex(0x34d399);
+      audio.playPowerOn();
+      showToast('POWER RESTORED! The noise attracted Sister Mara — RUN!', true);
+      updateObjectiveHUD();
+      // Alert Sister Mara to generator!
+      if (ghost) {
+        ghost.state = 'investigate';
+        ghost.target = { gx: generatorObj.gx, gz: generatorObj.gz };
+        ghost.pathTimer = 0;
+      }
+      return;
+    }
+
+    if (act.type === 'exit') {
+      if (state.powerRestored && state.hasKeycard) {
+        triggerVictory();
+      } else if (!state.powerRestored) {
+        audio.playClick(200);
+        showToast('Gate has no power! Restore the SE Generator first.', true);
+      } else {
+        audio.playClick(200);
+        showToast('Need the Master Exit Keycard from the NE Morgue!', true);
+      }
+    }
+  }
+
+  // =========================================================
+  // 10. HOSPITAL FLOORPLAN MAP RENDERER
+  // =========================================================
+  function drawFloorplan() {
+    const mc = document.getElementById('map-canvas');
+    const ctx = mc.getContext('2d');
+    const cw = mc.width / COLS;
+    const ch = mc.height / ROWS;
+    ctx.fillStyle = '#060a10';
+    ctx.fillRect(0, 0, mc.width, mc.height);
+
+    for (let gz = 0; gz < ROWS; gz++) {
+      for (let gx = 0; gx < COLS; gx++) {
+        const c = MAP_ROWS[gz][gx];
+        if (c === '#') {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(gx * cw, gz * ch, cw, ch);
+        } else if (c === 'X') {
+          ctx.fillStyle = state.powerRestored ? '#34d399' : '#ef4444';
+          ctx.fillRect(gx * cw, gz * ch, cw, ch);
+        } else {
+          const visited = state.visitedCells.has(`${gx},${gz}`);
+          ctx.fillStyle = visited ? '#0f1d2e' : '#090e16';
+          ctx.fillRect(gx * cw, gz * ch, cw, ch);
+          if (c === 'D') {
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(gx * cw + 3, gz * ch + 3, cw - 6, ch - 6);
+          } else if (c === 'L') {
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(gx * cw + 5, gz * ch + 5, cw - 10, ch - 10);
+          } else if (c === 'G') {
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(gx * cw + 3, gz * ch + 3, cw - 6, ch - 6);
+          }
+        }
+      }
+    }
+
+    // Remaining objective items
+    pickups.forEach((it) => {
+      if (it.collected) return;
+      if (it.type === 'fuse' || it.type === 'keycard') {
+        ctx.fillStyle = it.type === 'fuse' ? '#f59e0b' : '#fde047';
+        ctx.beginPath();
+        ctx.arc((it.gx + 0.5) * cw, (it.gz + 0.5) * ch, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Wing labels
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SURGICAL OR', 3.8 * cw, 2.8 * ch);
+    ctx.fillText('MORGUE', 24.2 * cw, 2.8 * ch);
+    ctx.fillText('ICU WARD', 7 * cw, 10.2 * ch);
+    ctx.fillText('WARD 13', 20 * cw, 10.2 * ch);
+    ctx.fillText('ER WARD', 7 * cw, 16.5 * ch);
+    ctx.fillText('OFFICE', 20 * cw, 16.5 * ch);
+    ctx.fillText('GEN', 23.5 * cw, 21 * ch);
+    ctx.fillText('MAIN LOBBY', 13.8 * cw, 22 * ch);
+
+    // Player marker
+    const pg = worldToGrid(state.playerPos.x, state.playerPos.z);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc((pg.gx + 0.5) * cw, (pg.gz + 0.5) * ch, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // =========================================================
+  // 11. GHOST AI & HORROR UPDATE LOOP
+  // =========================================================
+  function updateGhost(dt) {
+    if (!ghost) return;
+    const isNightmare = state.difficulty === 'nightmare';
+    const px = state.playerPos.x;
+    const pz = state.playerPos.z;
+    const gx = ghost.pos.x;
+    const gz = ghost.pos.z;
+    const dist = Math.hypot(px - gx, pz - gz);
+
+    // Detection logic
+    const canSee = !state.hiding && hasLineOfSight(gx, gz, px, pz);
+    const sightRange = state.flashlightOn ? (isNightmare ? 27 : 22) : (state.crouching ? 9 : 13);
+    const hearRange = state.sprinting ? 18 : (state.crouching ? 3.5 : 8.5);
+
+    if (canSee && dist < sightRange) {
+      if (ghost.state !== 'chase' && ghost.spottedCooldown <= 0) {
+        audio.playSpottedSting();
+        showToast('SISTER MARA SAW YOU — RUN!', true);
+        ghost.spottedCooldown = 4.5;
+      }
+      ghost.state = 'chase';
+      ghost.searchTimer = isNightmare ? 8.5 : 6.0;
+    } else if (!state.hiding && dist < hearRange) {
+      if (ghost.state !== 'chase') {
+        ghost.state = 'investigate';
+        ghost.target = worldToGrid(px, pz);
+      }
+    }
+
+    if (ghost.spottedCooldown > 0) ghost.spottedCooldown -= dt;
+
+    // Catch check (Jumpscare!)
+    if (!state.hiding && dist < 1.55) {
+      triggerJumpscare();
+      return;
+    }
+
+    // Path recalculation
+    ghost.pathTimer -= dt;
+    const ghostCell = worldToGrid(gx, gz);
+    if (ghost.state === 'chase') {
+      const pCell = worldToGrid(px, pz);
+      if (ghost.pathTimer <= 0) {
+        ghost.path = computePath(ghostCell, pCell);
+        ghost.pathTimer = 0.28;
+      }
+      if (!canSee) {
+        ghost.searchTimer -= dt;
+        if (ghost.searchTimer <= 0) {
+          ghost.state = 'patrol';
+          ghost.path = [];
+        }
+      }
+    } else if (ghost.state === 'investigate') {
+      if (ghost.pathTimer <= 0) {
+        ghost.path = computePath(ghostCell, ghost.target);
+        ghost.pathTimer = 0.5;
+      }
+      if (ghost.path.length === 0) {
+        ghost.state = 'patrol';
+      }
+    } else {
+      // Patrol
+      const wp = ghost.waypoints[ghost.waypointIdx];
+      if (ghostCell.gx === wp.gx && ghostCell.gz === wp.gz) {
+        ghost.waypointIdx = (ghost.waypointIdx + 1) % ghost.waypoints.length;
+        ghost.path = [];
+      }
+      if (ghost.pathTimer <= 0 || ghost.path.length === 0) {
+        ghost.path = computePath(ghostCell, ghost.waypoints[ghost.waypointIdx]);
+        ghost.pathTimer = 0.9;
+      }
+    }
+
+    // Move along path
+    const baseSpeed = ghost.state === 'chase'
+      ? (isNightmare ? 5.95 : 5.15)
+      : (ghost.state === 'investigate' ? 3.8 : 2.75);
+
+    let targetX = gx, targetZ = gz;
+    if (ghost.state === 'chase' && canSee && dist < 12) {
+      targetX = px; targetZ = pz;
+    } else if (ghost.path.length > 0) {
+      const nextNode = gridToWorld(ghost.path[0].gx, ghost.path[0].gz);
+      targetX = nextNode.x; targetZ = nextNode.z;
+      if (Math.hypot(targetX - gx, targetZ - gz) < 0.7) {
+        ghost.path.shift();
+      }
+    }
+
+    const mdx = targetX - gx;
+    const mdz = targetZ - gz;
+    const mdist = Math.hypot(mdx, mdz);
+    if (mdist > 0.05) {
+      ghost.pos.x += (mdx / mdist) * baseSpeed * dt;
+      ghost.pos.z += (mdz / mdist) * baseSpeed * dt;
+      const targetRot = Math.atan2(mdx, mdz);
+      ghost.root.rotation.y = targetRot;
+    }
+
+    // Creepy Ghost Animations (hovering, twitching head, jaw snapping, reaching claws)
+    const t = state.elapsed;
+    ghost.pos.y = 0.08 + Math.sin(t * 3.4) * 0.09;
+    ghost.twitchTimer -= dt;
+    if (ghost.twitchTimer <= 0) {
+      ghost.headGroup.rotation.z = (Math.random() - 0.5) * (ghost.state === 'chase' ? 0.95 : 0.45);
+      ghost.headGroup.rotation.x = (Math.random() - 0.5) * 0.28;
+      ghost.twitchTimer = ghost.state === 'chase' ? (0.06 + Math.random() * 0.14) : (0.35 + Math.random() * 0.9);
+    }
+    ghost.jaw.scale.y = ghost.state === 'chase' ? (1.4 + Math.sin(t * 28) * 0.45) : 0.85;
+    const armReach = ghost.state === 'chase' ? -0.55 : 0.05;
+    ghost.leftArm.rotation.x = armReach + Math.sin(t * 7) * 0.15;
+    ghost.rightArm.rotation.x = armReach - Math.sin(t * 7) * 0.15;
+    ghost.light.intensity = ghost.state === 'chase' ? (2.1 + Math.sin(t * 30) * 0.6) : 0.85;
+
+    // Proximity Horror Effects (Heartbeat, Screen Static, Crimson Vignette, Flashlight Flicker)
+    const proximity = Math.max(0, Math.min(1, 1 - (dist - 2.5) / 22));
+    elDanger.style.opacity = (proximity * (ghost.state === 'chase' ? 0.95 : 0.55)).toFixed(2);
+    elStatic.style.opacity = (proximity > 0.45 ? (proximity - 0.45) * 0.75 * Math.random() : 0).toFixed(2);
+
+    if (proximity > 0.12) {
+      audio.nextHeartbeat -= dt;
+      if (audio.nextHeartbeat <= 0) {
+        audio.playHeartbeat(0.35 + proximity * 0.65);
+        audio.nextHeartbeat = Math.max(0.34, 1.15 - proximity * 0.78);
+      }
+      audio.nextWhisper -= dt;
+      if (audio.nextWhisper <= 0) {
+        audio.playGhostWhisper(proximity);
+        audio.nextWhisper = 3.2 + Math.random() * 4.5;
+      }
+    }
+
+    // Stance badge warning
+    if (state.hiding) {
+      elStance.textContent = 'HIDING IN LOCKER';
+      elStance.className = 'hiding';
+    } else if (ghost.state === 'chase') {
+      elStance.textContent = 'SHE IS CHASING YOU!';
+      elStance.className = 'danger';
+    } else if (state.crouching) {
+      elStance.textContent = 'CROUCHING (STEALTH)';
+      elStance.className = '';
+    } else if (state.sprinting) {
+      elStance.textContent = 'SPRINTING (LOUD)';
+      elStance.className = '';
+    } else {
+      elStance.textContent = 'STANDING';
+      elStance.className = '';
+    }
+  }
+
+  function triggerJumpscare() {
+    state.mode = 'jumpscare';
+    state.jumpscareTimer = 1.45;
+    if (document.pointerLockElement) document.exitPointerLock();
+    elHud.style.display = 'none';
+    elCrosshair.style.display = 'none';
+    elPrompt.style.display = 'none';
+    elTouchControls.style.display = 'none';
+    audio.playJumpscareScream();
+  }
+
+  function triggerVictory() {
+    state.mode = 'victory';
+    if (document.pointerLockElement) document.exitPointerLock();
+    elHud.style.display = 'none';
+    elCrosshair.style.display = 'none';
+    elPrompt.style.display = 'none';
+    elTouchControls.style.display = 'none';
+    audio.playPickup();
+    document.getElementById('victory-stats').textContent =
+      `You survived St. Jude Hospital on ${state.difficulty.toUpperCase()} mode in ${formatTime(state.elapsed)}!`;
+    document.getElementById('victory-screen').classList.remove('hidden');
+  }
+
+  // =========================================================
+  // 12. GAME LIFECYCLE (Start, Pause, Resume, Reset)
+  // =========================================================
+  function startGame() {
+    audio.init();
+    state.difficulty = document.getElementById('sel-difficulty').value;
+    state.touchSetting = document.getElementById('sel-controls').value;
+    state.elapsed = 0;
+    state.fusesFound = 0;
+    state.powerRestored = false;
+    state.hasKeycard = false;
+    state.flashlightOn = true;
+    state.battery = 100;
+    state.stamina = 100;
+    state.crouching = false;
+    state.sprinting = false;
+    state.hiding = false;
+    state.currentLocker = null;
+    state.yaw = 0;
+    state.pitch = 0;
+    state.visitedCells.clear();
+
+    buildHospital();
+    updateObjectiveHUD();
+
+    document.getElementById('menu-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('death-screen').classList.add('hidden');
+    document.getElementById('victory-screen').classList.add('hidden');
+    document.getElementById('map-modal').classList.add('hidden');
+    document.getElementById('note-modal').classList.add('hidden');
+    elLockerOverlay.style.display = 'none';
+    elDanger.style.opacity = '0';
+    elStatic.style.opacity = '0';
+    document.getElementById('jumpscare-flash').style.opacity = '0';
+
+    state.mode = 'playing';
+    elHud.style.display = 'block';
+    elCrosshair.style.display = 'block';
+    updateTouchVisibility();
+    showToast('Find 3 Power Fuses, restore the SE Generator & escape!');
+  }
+
+  function pauseGame() {
+    if (state.mode !== 'playing') return;
+    state.mode = 'paused';
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.getElementById('pause-screen').classList.remove('hidden');
+    updateTouchVisibility();
+  }
+
+  function resumeGame() {
+    if (state.mode !== 'paused') return;
+    state.mode = 'playing';
+    document.getElementById('pause-screen').classList.add('hidden');
+    updateTouchVisibility();
+  }
+
+  function toggleMap() {
+    if (state.mode === 'playing') {
+      state.mode = 'map';
+      if (document.pointerLockElement) document.exitPointerLock();
+      drawFloorplan();
+      document.getElementById('map-modal').classList.remove('hidden');
+      updateTouchVisibility();
+      audio.playClick(520);
+    } else if (state.mode === 'map') {
+      state.mode = 'playing';
+      document.getElementById('map-modal').classList.add('hidden');
+      updateTouchVisibility();
+      audio.playClick(420);
+    }
+  }
+
+  function closeNoteModal() {
+    document.getElementById('note-modal').classList.add('hidden');
+    state.mode = 'playing';
+    updateTouchVisibility();
+  }
+
+  function toggleFlashlight() {
+    if (state.mode !== 'playing' || state.hiding) return;
+    if (state.battery <= 0) {
+      state.flashlightOn = false;
+      showToast('Flashlight battery empty! Find spare batteries.', true);
+      return;
+    }
+    state.flashlightOn = !state.flashlightOn;
+    audio.playClick(state.flashlightOn ? 760 : 520);
+  }
+
+  // =========================================================
+  // 13. INPUT LISTENERS (Desktop + Mobile Landscape Touch)
+  // =========================================================
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    keys[code] = true;
+    if (code === 'KeyE') triggerInteract();
+    if (code === 'KeyF') toggleFlashlight();
+    if (code === 'KeyC' && state.mode === 'playing' && !state.hiding) {
+      state.crouching = !state.crouching;
+    }
+    if (code === 'KeyM' && (state.mode === 'playing' || state.mode === 'map')) {
+      toggleMap();
+    }
+    if (code === 'Escape' || code === 'KeyP') {
+      if (state.mode === 'playing') pauseGame();
+      else if (state.mode === 'paused') resumeGame();
+      else if (state.mode === 'map') toggleMap();
+      else if (state.mode === 'note') closeNoteModal();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // Mouse Look (PointerLock + Seamless Click-Drag fallback for sandboxed iframes)
+  canvas.addEventListener('mousedown', (e) => {
+    if (state.mode !== 'playing') return;
+    audio.init();
+    mouseDragging = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    if (canvas.requestPointerLock) {
+      try { canvas.requestPointerLock(); } catch (_) {}
+    }
+  });
+  window.addEventListener('mouseup', () => { mouseDragging = false; });
+  window.addEventListener('mousemove', (e) => {
+    if (state.mode !== 'playing') return;
+    const sens = 0.0024 * state.sensitivity;
+    if (document.pointerLockElement === canvas) {
+      state.yaw -= e.movementX * sens;
+      state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - e.movementY * sens));
+    } else if (mouseDragging) {
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      state.yaw -= dx * sens * 1.35;
+      state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - dy * sens * 1.35));
+    }
+  });
+
+  // Mobile Touch Joystick
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  joyZone.addEventListener('touchstart', (e) => {
+    if (state.mode !== 'playing') return;
+    e.preventDefault();
+    audio.init();
+    const t = e.changedTouches[0];
+    touchInput.joyId = t.identifier;
+    const rect = joyZone.getBoundingClientRect();
+    touchInput.joyCenterX = rect.left + rect.width / 2;
+    touchInput.joyCenterY = rect.top + rect.height / 2;
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', (e) => {
+    if (touchInput.joyId === null) return;
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === touchInput.joyId) {
+        const dx = t.clientX - touchInput.joyCenterX;
+        const dy = t.clientY - touchInput.joyCenterY;
+        const maxR = 44;
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(dist, maxR);
+        const angle = Math.atan2(dy, dx);
+        const kx = Math.cos(angle) * clamped;
+        const ky = Math.sin(angle) * clamped;
+        joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+        touchInput.moveX = kx / maxR;
+        touchInput.moveY = ky / maxR;
+      }
+    }
+  }, { passive: false });
+
+  const resetJoy = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === touchInput.joyId) {
+        touchInput.joyId = null;
+        touchInput.moveX = 0;
+        touchInput.moveY = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  };
+  joyZone.addEventListener('touchend', resetJoy);
+  joyZone.addEventListener('touchcancel', resetJoy);
+
+  // Mobile Touch Look Zone
+  const lookZone = document.getElementById('look-zone');
+  lookZone.addEventListener('touchstart', (e) => {
+    if (state.mode !== 'playing') return;
+    audio.init();
+    const t = e.changedTouches[0];
+    touchInput.lookId = t.identifier;
+    touchInput.lastLookX = t.clientX;
+    touchInput.lastLookY = t.clientY;
+  }, { passive: true });
+  lookZone.addEventListener('touchmove', (e) => {
+    if (touchInput.lookId === null || state.mode !== 'playing') return;
+    e.preventDefault();
+    const sens = 0.0046 * state.sensitivity;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === touchInput.lookId) {
+        const dx = t.clientX - touchInput.lastLookX;
+        const dy = t.clientY - touchInput.lastLookY;
+        touchInput.lastLookX = t.clientX;
+        touchInput.lastLookY = t.clientY;
+        state.yaw -= dx * sens;
+        state.pitch = Math.max(-1.1, Math.min(1.1, state.pitch - dy * sens));
+      }
+    }
+  }, { passive: false });
+  const resetLook = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === touchInput.lookId) touchInput.lookId = null;
+    }
+  };
+  lookZone.addEventListener('touchend', resetLook);
+  lookZone.addEventListener('touchcancel', resetLook);
+
+  // Touch Action Buttons
+  elTouchInteract.addEventListener('click', () => triggerInteract());
+  document.getElementById('t-flash').addEventListener('click', () => toggleFlashlight());
+  document.getElementById('t-crouch').addEventListener('click', () => {
+    if (state.mode === 'playing' && !state.hiding) state.crouching = !state.crouching;
+  });
+  const tSprint = document.getElementById('t-sprint');
+  tSprint.addEventListener('touchstart', (e) => { e.preventDefault(); touchInput.sprinting = true; tSprint.classList.add('active'); }, { passive: false });
+  tSprint.addEventListener('touchend', () => { touchInput.sprinting = false; tSprint.classList.remove('active'); });
+  tSprint.addEventListener('mousedown', () => { touchInput.sprinting = true; tSprint.classList.add('active'); });
+  tSprint.addEventListener('mouseup', () => { touchInput.sprinting = false; tSprint.classList.remove('active'); });
+
+  // Menu & HUD Button Wiring
+  document.getElementById('btn-start').addEventListener('click', startGame);
+  document.getElementById('btn-resume').addEventListener('click', resumeGame);
+  document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+  document.getElementById('btn-play-again').addEventListener('click', startGame);
+  document.getElementById('btn-pause').addEventListener('click', pauseGame);
+  document.getElementById('btn-map').addEventListener('click', toggleMap);
+  document.getElementById('btn-close-map').addEventListener('click', toggleMap);
+  document.getElementById('btn-close-note').addEventListener('click', closeNoteModal);
+
+  const goToMenu = () => {
+    state.mode = 'menu';
+    if (document.pointerLockElement) document.exitPointerLock();
+    elHud.style.display = 'none';
+    elCrosshair.style.display = 'none';
+    elPrompt.style.display = 'none';
+    elTouchControls.style.display = 'none';
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('death-screen').classList.add('hidden');
+    document.getElementById('victory-screen').classList.add('hidden');
+    document.getElementById('menu-screen').classList.remove('hidden');
+  };
+  document.getElementById('btn-menu-pause').addEventListener('click', goToMenu);
+  document.getElementById('btn-menu-death').addEventListener('click', goToMenu);
+  document.getElementById('btn-menu-victory').addEventListener('click', goToMenu);
+
+  document.getElementById('sel-sens').addEventListener('change', (e) => {
+    state.sensitivity = parseFloat(e.target.value) || 1.0;
+  });
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    audio.init();
+    audio.setMuted(!audio.muted);
+    e.target.textContent = audio.muted ? 'SFX: OFF' : 'SFX: ON';
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // =========================================================
+  // 14. MAIN ANIMATION & PHYSICS LOOP
+  // =========================================================
+  let lastTime = performance.now();
+  let menuCamAngle = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (state.mode === 'menu') {
+      // Eerie atmospheric menu camera pan inside the hospital lobby
+      menuCamAngle += dt * 0.14;
+      const lobby = gridToWorld(13, 20);
+      camera.position.set(lobby.x + Math.sin(menuCamAngle) * 3.5, 2.2, lobby.z + Math.cos(menuCamAngle) * 2.5);
+      camera.lookAt(lobby.x, 1.5, lobby.z - 12);
+      flashlight.intensity = 1.6 + Math.sin(now * 0.015) * 0.25;
+      renderer.render(scene, camera);
+      return;
+    }
+
+    if (state.mode === 'jumpscare') {
+      state.jumpscareTimer -= dt;
+      // Lock Sister Mara right in front of the player's face with violent shake!
+      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, state.yaw, 0));
+      ghost.pos.set(
+        state.playerPos.x + fwd.x * 0.85,
+        state.playerPos.y - 1.92,
+        state.playerPos.z + fwd.z * 0.85
+      );
+      ghost.root.lookAt(state.playerPos.x, ghost.pos.y, state.playerPos.z);
+      ghost.jaw.scale.y = 2.4;
+      ghost.headGroup.rotation.z = (Math.random() - 0.5) * 0.6;
+      ghost.light.intensity = 4.5;
+
+      camera.position.set(
+        state.playerPos.x + (Math.random() - 0.5) * 0.16,
+        state.playerPos.y + (Math.random() - 0.5) * 0.16,
+        state.playerPos.z + (Math.random() - 0.5) * 0.16
+      );
+      camera.lookAt(ghost.pos.x, ghost.pos.y + 2.02, ghost.pos.z);
+
+      document.getElementById('jumpscare-flash').style.opacity = (Math.random() > 0.5 ? 0.55 : 0.12).toString();
+      renderer.render(scene, camera);
+
+      if (state.jumpscareTimer <= 0) {
+        state.mode = 'dead';
+        document.getElementById('jumpscare-flash').style.opacity = '0';
+        document.getElementById('death-stats').textContent =
+          `You survived ${formatTime(state.elapsed)} and found ${state.fusesFound}/3 Power Fuses.`;
+        document.getElementById('death-screen').classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (state.mode !== 'playing') {
+      renderer.render(scene, camera);
+      return;
+    }
+
+    state.elapsed += dt;
+
+    // 1. Player Movement
+    let moveFwd = 0, moveRight = 0;
+    if (!state.hiding) {
+      if (keys['KeyW'] || keys['ArrowUp']) moveFwd += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveFwd -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+      moveFwd -= touchInput.moveY;
+      moveRight += touchInput.moveX;
+    }
+    const moveMag = Math.hypot(moveFwd, moveRight);
+    const isMoving = moveMag > 0.08;
+
+    const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprinting) && isMoving && !state.crouching && !state.hiding;
+    if (wantSprint && state.stamina > 2) {
+      state.sprinting = true;
+      state.stamina = Math.max(0, state.stamina - 24 * dt);
+    } else {
+      state.sprinting = false;
+      state.stamina = Math.min(100, state.stamina + (isMoving ? 10 : 18) * dt);
+    }
+
+    if (isMoving) {
+      const nx = moveRight / Math.max(1, moveMag);
+      const nz = moveFwd / Math.max(1, moveMag);
+      const speed = state.sprinting ? 6.6 : (state.crouching ? 2.35 : 4.25);
+      const sinY = Math.sin(state.yaw);
+      const cosY = Math.cos(state.yaw);
+      const dx = (-sinY * nz + cosY * nx) * speed * dt;
+      const dz = (-cosY * nz - sinY * nx) * speed * dt;
+      resolvePlayerMove(state.playerPos.x + dx, state.playerPos.z + dz);
+
+      state.bobTimer += dt * (state.sprinting ? 13 : (state.crouching ? 5.5 : 8.5));
+      audio.nextStep -= dt;
+      if (audio.nextStep <= 0) {
+        audio.playFootstep(state.sprinting);
+        audio.nextStep = state.sprinting ? 0.31 : (state.crouching ? 0.65 : 0.46);
+      }
+    }
+
+    // Track visited cells & current wing name
+    const pCell = worldToGrid(state.playerPos.x, state.playerPos.z);
+    state.visitedCells.add(`${pCell.gx},${pCell.gz}`);
+    elZone.textContent = getZoneName(pCell.gx, pCell.gz);
+
+    // Camera height & head-bob
+    const targetEyeY = state.hiding ? 1.52 : (state.crouching ? 1.08 : 1.72);
+    state.playerPos.y += (targetEyeY - state.playerPos.y) * Math.min(1, dt * 10);
+    const bobOffset = isMoving ? Math.sin(state.bobTimer) * (state.sprinting ? 0.08 : 0.045) : 0;
+
+    camera.position.set(state.playerPos.x, state.playerPos.y + bobOffset, state.playerPos.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = state.yaw;
+    camera.rotation.x = state.pitch;
+
+    // 2. Flashlight battery & horror flicker
+    if (state.flashlightOn && !state.hiding) {
+      state.battery = Math.max(0, state.battery - 1.35 * dt);
+      if (state.battery <= 0) {
+        state.flashlightOn = false;
+        showToast('Flashlight died! Find spare batteries.', true);
+      }
+    }
+    const ghostDist = ghost ? Math.hypot(ghost.pos.x - state.playerPos.x, ghost.pos.z - state.playerPos.z) : 99;
+    if (state.flashlightOn && !state.hiding) {
+      let flick = 1.0;
+      if (ghostDist < 13 && Math.random() < 0.22) flick = 0.25 + Math.random() * 0.5;
+      else if (state.battery < 18 && Math.random() < 0.16) flick = 0.3;
+      flashlight.intensity = 2.8 * flick;
+    } else {
+      flashlight.intensity = 0;
+    }
+
+    // Update HUD bars
+    elBatBar.style.width = `${state.battery.toFixed(0)}%`;
+    elBatPct.textContent = `${state.battery.toFixed(0)}%`;
+    elStamBar.style.width = `${state.stamina.toFixed(0)}%`;
+    elStamPct.textContent = `${state.stamina.toFixed(0)}%`;
+
+    // 3. Animate Doors, Pickups, & Flickering Hospital Corridor Lights
+    for (let i = 0; i < doors.length; i++) {
+      const dr = doors[i];
+      dr.angle += (dr.targetAngle - dr.angle) * Math.min(1, dt * 8);
+      dr.pivot.rotation.y = dr.baseRot + dr.angle;
+    }
+    for (let i = 0; i < pickups.length; i++) {
+      const it = pickups[i];
+      if (!it.collected) {
+        it.mesh.rotation.y += dt * 1.6;
+        it.mesh.position.y = it.baseY + Math.sin(state.elapsed * 2.8 + i) * 0.06;
+      }
+    }
+    for (let i = 0; i < corridorLights.length; i++) {
+      const cl = corridorLights[i];
+      if (cl.flicker) {
+        const wave = Math.sin(state.elapsed * 11 + cl.phase);
+        cl.light.intensity = wave > 0.82 ? cl.baseInt * 0.22 : cl.baseInt;
+      }
+    }
+
+    // 4. Interaction Prompt
+    state.activeInteract = findNearestInteractable();
+    if (state.activeInteract) {
+      elPrompt.style.display = 'block';
+      elPromptText.textContent = state.activeInteract.label;
+      elCrosshair.classList.add('active');
+      elTouchInteract.classList.add('interact-ready');
+    } else {
+      elPrompt.style.display = 'none';
+      elCrosshair.classList.remove('active');
+      elTouchInteract.classList.remove('interact-ready');
+    }
+
+    // 5. Update Sister Mara (Horror Ghost AI)
+    updateGhost(dt);
+
+    renderer.render(scene, camera);
+  }
+
+  // Initial hospital build so main menu renders live 3D eerie lobby immediately
+  window.addEventListener('load', () => {
+    buildHospital();
+    requestAnimationFrame(animate);
+  });
+})();
+</script>
+</body>
+</html>
